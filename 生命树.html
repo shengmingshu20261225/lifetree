@@ -103,7 +103,7 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard:hover .rcard-hint{opacity:1}
 
 /* ================= 装扮 ================= */
-.deco{position:absolute;width:54px;height:54px;transform:translate(-50%,-50%) scale(var(--s,1));cursor:grab;touch-action:none;user-select:none;transition:filter .25s;filter:drop-shadow(0 7px 9px rgba(74,104,86,.16))}
+.deco{position:absolute;width:54px;height:54px;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(var(--s,1));cursor:grab;touch-action:none;user-select:none;transition:filter .25s;filter:drop-shadow(0 7px 9px rgba(74,104,86,.16))}
 .deco svg{width:100%;height:100%;display:block;pointer-events:none}
 .deco.dragging{cursor:grabbing;filter:drop-shadow(0 14px 16px rgba(74,104,86,.22))}
 .deco.sel{outline:1px dashed rgba(121,169,140,.75);outline-offset:5px;border-radius:10px}
@@ -112,6 +112,16 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .deco-tools button{width:24px;height:24px;border:0;border-radius:50%;background:transparent;cursor:pointer;font-size:13px;line-height:1;color:#5B7264;display:grid;place-items:center;transition:background .2s}
 .deco-tools button:hover{background:rgba(160,205,175,.28)}
 .deco-tools button[data-act="del"]:hover{background:rgba(226,170,170,.35);color:#A2635F}
+.deco-rot{position:absolute;width:21px;height:21px;border-radius:50%;background:rgba(255,255,255,.96);border:1px solid rgba(150,190,165,.65);box-shadow:0 4px 10px rgba(78,110,92,.2);display:grid;place-items:center;cursor:grab;touch-action:none;z-index:6;color:#5E7C6B;font-size:11px;line-height:1;user-select:none}
+.deco-rot[hidden]{display:none}
+.deco-rot.dragging{cursor:grabbing;background:#fff}
+.rot-row{display:flex;align-items:center;gap:8px;margin-top:7px;padding-left:2px}
+.rot-row input[type="range"]{-webkit-appearance:none;appearance:none;flex:1;height:16px;background:transparent;cursor:pointer}
+.rot-row input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:rgba(150,185,163,.42)}
+.rot-row input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:#fff;border:1px solid rgba(120,165,140,.85);box-shadow:0 2px 5px rgba(78,110,92,.22)}
+.rot-row input[type="range"]::-moz-range-track{height:4px;border-radius:99px;background:rgba(150,185,163,.42)}
+.rot-row input[type="range"]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#fff;border:1px solid rgba(120,165,140,.85)}
+.rot-row .rot-val{font-size:10px;color:var(--ink3);min-width:32px;text-align:right;letter-spacing:.02em}
 
 /* ================= 地下的门 ================= */
 .burrow{position:absolute;left:50%;bottom:1.6%;z-index:5;transform:translateX(-50%);width:46px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:end center;padding:0;opacity:.72;transition:opacity .3s,transform .3s}
@@ -370,10 +380,13 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
         <div id="decoLayer"></div>
         <div id="cardLayer"></div>
         <div class="deco-tools" id="decoTools" hidden>
+          <button data-act="rotL" title="左转 15°">↺</button>
+          <button data-act="rotR" title="右转 15°">↻</button>
           <button data-act="minus" title="缩小">−</button>
           <button data-act="plus" title="放大">+</button>
           <button data-act="del" title="拿走">×</button>
         </div>
+        <div class="deco-rot" id="decoRot" title="拖着我转一圈" hidden>↻</div>
         <button class="burrow" id="burrow" aria-label="地下的日记">
           <svg viewBox="0 0 48 52" fill="none">
             <path d="M24 46c-9 0-16-6-16-13 0-8 7-14 16-14s16 6 16 14c0 7-7 13-16 13z" fill="#B99A7B"/>
@@ -560,7 +573,7 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a
 
 var elPoints=$('#pointsNum'), elLevel=$('#levelName'), elBar=$('#growthBar');
 var canvas=$('#canvas'), stage=$('#stage'), treeSvg=$('#treeSvg'), treeBody=$('#treeBody');
-var cardLayer=$('#cardLayer'), decoLayer=$('#decoLayer'), decoTools=$('#decoTools');
+var cardLayer=$('#cardLayer'), decoLayer=$('#decoLayer'), decoTools=$('#decoTools'), decoRotEl=$('#decoRot');
 var modal=$('#modal'), modalCard=$('#modalCard'), toastEl=$('#toast');
 
 /* ==================== 1 · 本地数据 ==================== */
@@ -1200,6 +1213,7 @@ function renderDecoLayer(){
     el.style.left=d.x+'%'; el.style.top=d.y+'%';
     el.style.width=def.size+'px'; el.style.height=def.size+'px';
     el.style.setProperty('--s',d.s||1);
+    el.style.setProperty('--rot',(d.r||0)+'deg');
     el.style.zIndex=String(Math.round((d.y||50)*10));
     el.innerHTML=def.svg;
     decoLayer.appendChild(el);
@@ -1209,10 +1223,34 @@ function renderDecoLayer(){
 
 function placeTools(){
   var d=state.decos.filter(function(x){return x.id===selectedDeco;})[0];
-  if(!d){ decoTools.hidden=true; return; }
+  if(!d){ decoTools.hidden=true; decoRotEl.hidden=true; return; }
   decoTools.hidden=false;
   decoTools.style.left=d.x+'%';
   decoTools.style.top=d.y+'%';
+  placeRot(d);
+}
+
+/* 旋转手柄：挂在小东西的外圈上，拖着它绕一圈 */
+function placeRot(d){
+  if(!d){ decoRotEl.hidden=true; return; }
+  var def=decoById(d.type)||{size:54};
+  var R=Math.max(24,(def.size*(d.s||1))/2+17);
+  var rad=(d.r||0)*Math.PI/180;
+  decoRotEl.hidden=false;
+  decoRotEl.style.left=d.x+'%';
+  decoRotEl.style.top=d.y+'%';
+  decoRotEl.style.transform='translate(-50%,-50%) translate('+(Math.sin(rad)*R).toFixed(1)+'px,'+(-Math.cos(rad)*R).toFixed(1)+'px)';
+}
+
+function setDecoRot(d,deg){
+  d.r=((Math.round(deg)%360)+360)%360;
+  var el=decoLayer.querySelector('.deco[data-id="'+d.id+'"]');
+  if(el) el.style.setProperty('--rot',d.r+'deg');
+  var range=$('#decoList .rot-range[data-rot="'+d.id+'"]');
+  if(range) range.value=d.r;
+  var val=$('#decoList .rot-val[data-rot="'+d.id+'"]');
+  if(val) val.textContent=d.r+'°';
+  placeRot(d);
 }
 
 function renderDecoList(){
@@ -1221,9 +1259,13 @@ function renderDecoList(){
   if(!state.decos.length){ box.innerHTML='<div class="empty">树上还空着。<br>上面挑一个，放上去看看。</div>'; return; }
   box.innerHTML=state.decos.map(function(d){
     var def=decoById(d.type)||{name:d.type};
+    var deg=Math.round(d.r||0);
     return '<div class="ritem" data-id="'+d.id+'"><div class="ri-main">'+
       '<div class="ri-mood">'+esc(def.name)+'</div>'+
-      '<div class="ri-date">'+Math.round(d.x)+'% / '+Math.round(d.y)+'%</div></div>'+
+      '<div class="ri-date">'+Math.round(d.x)+'% / '+Math.round(d.y)+'%</div>'+
+      '<div class="rot-row"><input type="range" class="rot-range" min="0" max="359" step="1" value="'+deg+'" data-rot="'+d.id+'" aria-label="旋转角度">'+
+      '<span class="rot-val" data-rot="'+d.id+'">'+deg+'°</span></div>'+
+      '</div>'+
       '<button class="ri-del" data-del="'+d.id+'" title="拿走">×</button></div>';
   }).join('');
 }
@@ -1301,12 +1343,55 @@ decoTools.addEventListener('click',function(e){
     toast((def?def.name:'它')+' 回到素材库里了');
     return;
   }
+  if(act==='rotL'||act==='rotR'){
+    setDecoRot(d,(d.r||0)+(act==='rotR'?15:-15));
+    save(); decoTools.hidden=false; Sound.tap();
+    return;
+  }
   var s=d.s||1;
   d.s=act==='plus'?Math.min(2.4,Math.round((s+0.15)*100)/100):Math.max(0.45,Math.round((s-0.15)*100)/100);
   save();
   var el=decoLayer.querySelector('.deco[data-id="'+d.id+'"]');
   if(el) el.style.setProperty('--s',d.s);
+  placeRot(d);
   Sound.tap();
+});
+
+/* 面板里的角度滑杆 */
+$('#decoList').addEventListener('input',function(e){
+  var inp=e.target.closest('.rot-range'); if(!inp) return;
+  var d=state.decos.filter(function(x){return x.id===inp.dataset.rot;})[0];
+  if(!d) return;
+  setDecoRot(d,+inp.value);
+});
+$('#decoList').addEventListener('change',function(e){
+  var inp=e.target.closest('.rot-range'); if(!inp) return;
+  save(); Sound.soft();
+});
+
+/* 拖着旋转手柄绕一圈 */
+decoRotEl.addEventListener('pointerdown',function(e){
+  var d=state.decos.filter(function(x){return x.id===selectedDeco;})[0];
+  if(!d) return;
+  e.preventDefault(); e.stopPropagation();
+  decoRotEl.classList.add('dragging');
+  var rect=canvas.getBoundingClientRect();
+  var cx=rect.left+d.x/100*rect.width, cy=rect.top+d.y/100*rect.height;
+  function move(ev){
+    var deg=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
+    setDecoRot(d,deg);
+  }
+  function up(){
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',up);
+    window.removeEventListener('pointercancel',up);
+    decoRotEl.classList.remove('dragging');
+    save(); Sound.tap();
+  }
+  move(e);
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',up);
+  window.addEventListener('pointercancel',up);
 });
 
 decoLayer.addEventListener('pointerdown',function(e){
