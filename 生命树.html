@@ -659,24 +659,6 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
     <div class="panel-head">
       <div>
         <h2>回收站</h2>
-        <p>删掉的东西先放在这里 30 天</p>
-      </div>
-      <button class="panel-close" data-close="trash">×</button>
-    </div>
-    <div class="panel-body">
-      <div class="buried-note">
-        <span>删掉的卡片和日记会在这里待 30 天，随时可以恢复，恢复后扣掉的分数也退回来。满 30 天就自动彻底删掉，找不回来了。</span>
-      </div>
-      <div class="section-title"><span>还能找回的</span><span class="muted" id="trashCount">0 件</span></div>
-      <div class="list" id="trashList"></div>
-    </div>
-  </aside>
-
-  <!-- ===== 面板五：回收站 ===== -->
-  <aside class="panel" id="panelTrash" aria-hidden="true">
-    <div class="panel-head">
-      <div>
-        <h2>回收站</h2>
         <p>删掉的东西在这里放 30 天，能捡回来</p>
       </div>
       <button class="panel-close" data-close="trash">×</button>
@@ -711,10 +693,6 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
       </button>
       <button class="dock-btn" data-panel="trash">
         <svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9.5 7V5.2A1.2 1.2 0 0110.7 4h2.6a1.2 1.2 0 011.2 1.2V7"/><path d="M6.5 7l1 12.1a1 1 0 001 1h7a1 1 0 001-1L18 7"/><path d="M10 11v5M14 11v5"/></svg>
-        <span>回收站<i class="dock-num" id="dockTrash" hidden>0</i></span>
-      </button>
-      <button class="dock-btn" data-panel="trash">
-        <svg viewBox="0 0 24 24"><path d="M9 5.5h6"/><path d="M5.5 7.5h13"/><path d="M7 7.5l.8 11a1 1 0 001 1h6.4a1 1 0 001-1l.8-11"/><path d="M10.5 11v5M13.5 11v5"/></svg>
         <span>回收站<i class="dock-num" id="dockTrash" hidden>0</i></span>
       </button>
     </div>
