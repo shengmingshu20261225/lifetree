@@ -126,7 +126,7 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .deco svg{width:100%;height:100%;display:block;pointer-events:none}
 .deco.dragging{cursor:grabbing;filter:drop-shadow(0 14px 16px rgba(74,104,86,.22))}
 .deco.sel{outline:1px dashed rgba(121,169,140,.75);outline-offset:5px;border-radius:10px}
-.deco-tools{position:absolute;display:flex;gap:4px;transform:translate(-50%,-50%) translateY(-46px);background:rgba(255,255,255,.95);border:1px solid rgba(160,192,172,.4);border-radius:999px;padding:3px;box-shadow:0 8px 18px rgba(78,110,92,.16);z-index:5}
+.deco-tools{position:absolute;display:flex;gap:4px;transform:translate(-50%,-50%) translateY(52px);background:rgba(255,255,255,.95);border:1px solid rgba(160,192,172,.4);border-radius:999px;padding:3px;box-shadow:0 8px 18px rgba(78,110,92,.16);z-index:5}
 .deco-tools[hidden]{display:none}
 .deco-tools button{width:24px;height:24px;border:0;border-radius:50%;background:transparent;cursor:pointer;font-size:13px;line-height:1;color:#5B7264;display:grid;place-items:center;transition:background .2s}
 .deco-tools button:hover{background:rgba(160,205,175,.28)}
@@ -1412,9 +1412,12 @@ function renderDecoLayer(){
 function placeTools(){
   var d=state.decos.filter(function(x){return x.id===selectedDeco;})[0];
   if(!d){ decoTools.hidden=true; decoRotEl.hidden=true; return; }
+  var def=decoById(d.type)||{size:54};
+  var off=Math.max(30,(def.size*(d.s||1))/2+26);
   decoTools.hidden=false;
   decoTools.style.left=d.x+'%';
   decoTools.style.top=d.y+'%';
+  decoTools.style.transform='translate(-50%,-50%) translateY('+off.toFixed(0)+'px)';
   placeRot(d);
 }
 
@@ -2061,7 +2064,12 @@ function openSearch(){
 
 function flashRow(sel){
   var row=$(sel); if(!row) return;
-  try{ row.scrollIntoView({block:'center'}); }catch(e){}
+  /* 只在抽屉内部滚动，别去动整个页面（否则页面会被推到一边） */
+  var scroller=row.closest?row.closest('.panel-body'):null;
+  if(scroller){
+    var rr=row.getBoundingClientRect(), sr=scroller.getBoundingClientRect();
+    scroller.scrollTop+=(rr.top-sr.top)-sr.height/2+rr.height/2;
+  }
   row.classList.add('hit-flash');
   setTimeout(function(){ if(row) row.classList.remove('hit-flash'); },1950);
 }
