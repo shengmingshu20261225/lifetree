@@ -102,6 +102,25 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard-hint{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:4px;font-size:9.5px;color:#B6C7BC;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
 .rcard:hover .rcard-hint{opacity:1}
 
+/* ================= 自定义选项 ================= */
+.opt-panel{margin-top:16px;border-radius:14px;background:rgba(160,192,172,.10);border:1px solid rgba(160,192,172,.24);padding:0 12px}
+.opt-panel summary{cursor:pointer;font-size:11.5px;color:#5C7A68;padding:10px 2px;letter-spacing:.04em;list-style:none;outline:none}
+.opt-panel summary::-webkit-details-marker{display:none}
+.opt-panel summary::before{content:"＋ ";color:#8FAE9B}
+.opt-panel[open] summary::before{content:"− "}
+.opt-tip{margin:0 0 4px;font-size:10.5px;color:var(--ink3);line-height:1.85}
+.opt-group{padding:9px 0 12px;border-top:1px dashed rgba(150,185,163,.35)}
+.opt-group:first-of-type{border-top:0}
+.opt-head{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#4C6558;margin-bottom:7px;letter-spacing:.03em}
+.opt-head span{color:var(--ink3);font-size:10px}
+.opt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px}
+.opt-chip{border:0;border-radius:999px;background:rgba(178,214,186,.42);color:#456A52;font-size:10.5px;padding:3px 9px;cursor:pointer;transition:background .2s,color .2s}
+.opt-chip:hover{background:rgba(226,170,170,.4);color:#A2635F}
+.opt-empty{font-size:10px;color:#B3C2B8;letter-spacing:.03em}
+.opt-add-row{display:flex;gap:6px}
+.opt-input{flex:1;min-width:0;padding:6px 10px;font-size:11.5px;border-radius:9px;border:1px solid rgba(160,192,172,.42);background:#fff;outline:none;transition:border-color .2s}
+.opt-input:focus{border-color:rgba(129,180,148,.85)}
+
 /* ================= 装扮 ================= */
 .deco{position:absolute;width:54px;height:54px;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(var(--s,1));cursor:grab;touch-action:none;user-select:none;transition:filter .25s;filter:drop-shadow(0 7px 9px rgba(74,104,86,.16))}
 .deco svg{width:100%;height:100%;display:block;pointer-events:none}
@@ -455,6 +474,12 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
         <button class="btn primary" type="submit">挂到树上 <em>+10 生命值</em></button>
       </form>
 
+      <details class="opt-panel" id="optPanelRecord">
+        <summary>选项太干？自己加几个</summary>
+        <p class="opt-tip">加上去会留在下拉里，随时能选；写过的记录不会因为删选项而变。</p>
+        <div id="optEditorRecord"></div>
+      </details>
+
       <div class="section-title"><span>树上的卡片</span><span class="muted" id="recordCount">0 条</span></div>
       <div class="list" id="recordList"></div>
     </div>
@@ -505,6 +530,12 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
         </label>
         <button class="btn primary" type="submit">埋进树洞 <em>+8 生命值</em></button>
       </form>
+
+      <details class="opt-panel" id="optPanelDiary">
+        <summary>心情标签自己定</summary>
+        <p class="opt-tip">默认那几个词不一定贴切，加个更像此刻的。</p>
+        <div id="optEditorDiary"></div>
+      </details>
 
       <div class="section-title"><span>解压小玩具</span></div>
       <div class="toy-row">
@@ -577,7 +608,34 @@ var cardLayer=$('#cardLayer'), decoLayer=$('#decoLayer'), decoTools=$('#decoTool
 var modal=$('#modal'), modalCard=$('#modalCard'), toastEl=$('#toast');
 
 /* ==================== 1 · 本地数据 ==================== */
-function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],sound:true,decoLog:{date:'',pts:0}};}
+/* 下拉里可以被用户自己扩展的字段 */
+var OPT_FIELDS={
+  mood:{sel:'#fMood',label:'心情',empty:'还未选择'},
+  food:{sel:'#fFood',label:'饮食',empty:'未记录'},
+  sleep:{sel:'#fSleep',label:'睡眠',empty:'未记录'},
+  body:{sel:'#fBody',label:'身体',empty:'未记录'},
+  dmood:{sel:'#dMood',label:'日记心情',empty:'不贴标签'}
+};
+var OPT_MAX=12;
+function sanitizeOpts(o){
+  var out={};
+  Object.keys(OPT_FIELDS).forEach(function(k){ out[k]=[]; });
+  if(o&&typeof o==='object'){
+    Object.keys(out).forEach(function(k){
+      if(!Array.isArray(o[k])) return;
+      var seen={};
+      out[k]=o[k].filter(function(v){
+        if(typeof v!=='string') return false;
+        v=v.trim().slice(0,12);
+        if(!v||seen[v]) return false;
+        seen[v]=true; return true;
+      }).slice(0,OPT_MAX);
+    });
+  }
+  return out;
+}
+
+function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],sound:true,decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
 var state=fresh();
 
 function load(){
@@ -593,7 +651,8 @@ function load(){
       diaries:Array.isArray(o.diaries)?o.diaries.filter(function(d){return d&&d.id;}):[],
       decos:Array.isArray(o.decos)?o.decos.filter(function(d){return d&&d.id;}):[],
       sound:o.sound!==false,
-      decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0}
+      decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0},
+      opts:sanitizeOpts(o.opts)
     };
   }catch(e){ console.warn('本地数据读取失败',e); }
 }
@@ -1160,6 +1219,86 @@ $('#recordList').addEventListener('click',function(e){
   });
 });
 
+/* ==================== 6.5 · 自定义选项 ==================== */
+var BUILTIN={};
+function captureBuiltins(){
+  Object.keys(OPT_FIELDS).forEach(function(k){
+    var sel=$(OPT_FIELDS[k].sel); if(!sel) return;
+    BUILTIN[k]=[].slice.call(sel.options).filter(function(o){return o.value!=='';}).map(function(o){return o.value;});
+  });
+}
+
+function rebuildSelect(key){
+  var f=OPT_FIELDS[key], sel=$(f.sel); if(!sel) return;
+  var cur=sel.value;
+  var html='<option value="">'+f.empty+'</option>';
+  (BUILTIN[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
+  (state.opts[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
+  sel.innerHTML=html;
+  if(cur&&cur!==''){
+    var real=[].slice.call(sel.options).filter(function(o){return o.value===cur;})[0];
+    if(real) sel.value=cur;
+  }
+}
+
+function optGroupHTML(key){
+  var f=OPT_FIELDS[key];
+  var list=state.opts[key]||[];
+  var chips=list.length
+    ? list.map(function(v){ return '<button class="opt-chip" type="button" data-optdel="'+key+'" data-val="'+esc(v)+'">'+esc(v)+' ×</button>'; }).join('')
+    : '<span class="opt-empty">还没有自己的，比如「闷闷的好转」「有点撑」</span>';
+  return '<div class="opt-group" data-key="'+key+'">'+
+      '<div class="opt-head"><span>'+f.label+'</span><span>已加 '+list.length+' / '+OPT_MAX+'</span></div>'+
+      '<div class="opt-chips">'+chips+'</div>'+
+      '<div class="opt-add-row">'+
+        '<input class="opt-input" id="optIn-'+key+'" type="text" maxlength="12" placeholder="写一个更像你的选项" data-optkey="'+key+'">'+
+        '<button class="btn tiny ghost" type="button" data-optadd="'+key+'">加上</button>'+
+      '</div>'+
+    '</div>';
+}
+
+function renderOptEditors(){
+  var rec=$('#optEditorRecord'), dia=$('#optEditorDiary');
+  if(rec) rec.innerHTML=['mood','food','sleep','body'].map(optGroupHTML).join('');
+  if(dia) dia.innerHTML=optGroupHTML('dmood');
+}
+
+function addCustomOption(key){
+  var f=OPT_FIELDS[key]; if(!f) return;
+  var inp=$('#optIn-'+key); if(!inp) return;
+  var val=inp.value.trim().slice(0,12);
+  if(!val){ toast('先写一个词'); Sound.soft(); inp.focus(); return; }
+  var all=(BUILTIN[key]||[]).concat(state.opts[key]||[]);
+  if(all.indexOf(val)>=0){ toast('这个已经能选了，不用再加'); Sound.soft(); inp.value=''; return; }
+  if((state.opts[key]||[]).length>=OPT_MAX){ toast('一组最多加 '+OPT_MAX+' 个，删两个再加吧'); Sound.soft(); return; }
+  state.opts[key].push(val);
+  save(); rebuildSelect(key); renderOptEditors();
+  var sel=$(f.sel);
+  if(sel) sel.value=val;
+  Sound.tap();
+  toast('加上了「'+val+'」，现在就选得到');
+}
+
+document.addEventListener('click',function(e){
+  var add=e.target.closest('[data-optadd]');
+  if(add){ addCustomOption(add.dataset.optadd); return; }
+  var del=e.target.closest('[data-optdel]');
+  if(del){
+    var key=del.dataset.optdel, val=del.dataset.val;
+    state.opts[key]=(state.opts[key]||[]).filter(function(v){return v!==val;});
+    save(); rebuildSelect(key); renderOptEditors();
+    Sound.soft();
+    toast('删掉了「'+val+'」，写过它的记录还留着');
+  }
+});
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter') return;
+  var inp=e.target.closest('.opt-input'); if(!inp) return;
+  e.preventDefault();
+  addCustomOption(inp.dataset.optkey);
+});
+
+
 /* ==================== 7 · 模块二：装扮 ==================== */
 var DECOS=[
   {id:'flower',name:'小花',cost:0,size:46,svg:'<svg viewBox="0 0 64 64"><path d="M32 40v20" stroke="#8FB97A" stroke-width="3" stroke-linecap="round"/><ellipse cx="24" cy="50" rx="6" ry="3.4" fill="#A8CB90" transform="rotate(-22 24 50)"/><g fill="#F6B7C4"><circle cx="32" cy="19" r="8"/><circle cx="19" cy="30" r="7.4"/><circle cx="45" cy="30" r="7.4"/><circle cx="25" cy="40" r="6.6"/><circle cx="39" cy="40" r="6.6"/></g><circle cx="32" cy="30" r="6.4" fill="#F7D98B"/></svg>'},
@@ -1677,7 +1816,8 @@ function openDataModal(){
           diaries:Array.isArray(o.diaries)?o.diaries:[],
           decos:Array.isArray(o.decos)?o.decos:[],
           sound:o.sound!==false,
-          decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0}
+          decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0},
+          opts:sanitizeOpts(o.opts)
         };
         save(); renderAll(true);
         closeModal();
@@ -1769,6 +1909,8 @@ function syncSoundBtn(){
 /* ==================== 13 · 启动 ==================== */
 function renderAll(instant){
   renderHUD();
+  Object.keys(OPT_FIELDS).forEach(rebuildSelect);
+  renderOptEditors();
   setGrowth(growthOf(state.points),!!instant);
   renderCards();
   renderRecordList();
@@ -1781,6 +1923,7 @@ function renderAll(instant){
 
 function boot(){
   load();
+  captureBuiltins();
   buildTree();
   buildGround();
   buildMotes();
