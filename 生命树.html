@@ -37,6 +37,44 @@ input,select,textarea{font-family:inherit;color:inherit}
   100%{transform:translate3d(26px,-120px,0) scale(.7);opacity:0}
 }
 
+/* ---- 云和飞鸟：慢慢飘，不抢戏 ---- */
+.cloud{fill:url(#cloudWhite);opacity:.7}
+.cloud.c1{animation:cloudDrift 96s ease-in-out infinite alternate}
+.cloud.c2{animation:cloudDrift 124s ease-in-out infinite alternate-reverse;opacity:.58}
+.cloud.c3{animation:cloudDrift 78s ease-in-out infinite alternate;opacity:.5}
+.cloud.c4{animation:cloudDrift 140s ease-in-out infinite alternate-reverse;opacity:.54}
+.cloud.c5{animation:cloudDrift 108s ease-in-out infinite alternate;opacity:.46}
+.cloud.c6{animation:cloudDrift 88s ease-in-out infinite alternate-reverse;opacity:.4}
+@keyframes cloudDrift{
+  0%{transform:translate(0,0)}
+  100%{transform:translate(-58px,7px)}
+}
+.bird{stroke:#9DB6AC;stroke-width:2.4;fill:none;stroke-linecap:round;opacity:.55}
+.bird .wing{transform-box:fill-box;transform-origin:bottom center;animation:wingFlap 3.4s ease-in-out infinite}
+.bird.b1{animation:birdDrift 150s linear infinite}
+.bird.b2{animation:birdDrift 176s linear infinite;animation-delay:-32s;opacity:.42}
+.bird.b3{animation:birdDrift 132s linear infinite;animation-delay:-70s;opacity:.34}
+.bird.b4{animation:birdDrift 190s linear infinite;animation-delay:-108s;opacity:.38}
+.bird.b5{animation:birdDrift 164s linear infinite;animation-delay:-56s;opacity:.3}
+.bird.b2 .wing,.bird.b4 .wing{animation-duration:2.8s}
+.bird.b3 .wing,.bird.b5 .wing{animation-duration:4s;animation-delay:-1.4s}
+@keyframes wingFlap{
+  0%,100%{transform:scaleY(1) translateY(0)}
+  50%{transform:scaleY(.45) translateY(2px)}
+}
+@keyframes birdDrift{
+  0%{transform:translate(180px,20px)}
+  50%{transform:translate(-120px,-14px)}
+  100%{transform:translate(180px,20px)}
+}
+/* 天色：日出偏暖、日落偏粉紫 */
+#sceneTint{transition:opacity 1.6s ease,fill 1.6s ease;pointer-events:none}
+#skyRect,#sunHalo,#sunDisc,.hill,.cloud{transition:fill 1.6s ease,opacity 1.6s ease}
+.scene.switching .cloud,.scene.switching .bird{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){
+  .cloud,.bird,.bird .wing{animation:none!important}
+}
+
 /* ================= 顶部 ================= */
 #app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column}
 .topbar{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 26px 4px}
@@ -348,7 +386,7 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 <body>
 <div id="app">
 
-  <!-- ===== 背景：天空、云、草地 ===== -->
+  <!-- ===== 背景：天空、云、飞鸟、草地 ===== -->
   <div class="scene" aria-hidden="true">
     <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
       <defs>
@@ -358,22 +396,67 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
           <stop offset=".70" stop-color="#D6EBD5"/>
           <stop offset="1" stop-color="#A6D0AE"/>
         </linearGradient>
+        <linearGradient id="skyRise" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FBEFE0"/>
+          <stop offset=".36" stop-color="#F7DCC6"/>
+          <stop offset=".68" stop-color="#EBD3BC"/>
+          <stop offset="1" stop-color="#B9CFA9"/>
+        </linearGradient>
+        <linearGradient id="skySet" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#F0DFEA"/>
+          <stop offset=".34" stop-color="#F3CECB"/>
+          <stop offset=".66" stop-color="#DDBFC6"/>
+          <stop offset="1" stop-color="#A9BFA6"/>
+        </linearGradient>
         <radialGradient id="sunG">
           <stop offset="0" stop-color="#FDF4DA" stop-opacity=".92"/>
           <stop offset="1" stop-color="#FDF4DA" stop-opacity="0"/>
         </radialGradient>
+        <radialGradient id="sunWarm">
+          <stop offset="0" stop-color="#FFE7C0" stop-opacity=".95"/>
+          <stop offset="1" stop-color="#FFD7AE" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="cloudWhite" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFFFFF" stop-opacity=".88"/>
+          <stop offset="1" stop-color="#F1F7F1" stop-opacity=".55"/>
+        </linearGradient>
+        <linearGradient id="cloudWarm" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFF4E6" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#F8DCC8" stop-opacity=".5"/>
+        </linearGradient>
+        <linearGradient id="cloudDusk" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FBE7EA" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#E7C4CE" stop-opacity=".52"/>
+        </linearGradient>
       </defs>
-      <rect width="1600" height="900" fill="url(#skyG)"/>
-      <circle cx="1300" cy="130" r="250" fill="url(#sunG)"/>
-      <g fill="#FFFFFF" opacity=".5">
-        <ellipse cx="292" cy="152" rx="118" ry="32"/>
-        <ellipse cx="368" cy="136" rx="66" ry="24"/>
-        <ellipse cx="1136" cy="238" rx="96" ry="27"/>
-        <ellipse cx="1078" cy="224" rx="54" ry="20"/>
+      <rect id="skyRect" width="1600" height="900" fill="url(#skyG)"/>
+      <g id="sunGroup">
+        <circle id="sunHalo" cx="1300" cy="130" r="250" fill="url(#sunG)"/>
+        <circle id="sunDisc" cx="1300" cy="132" r="44" fill="#FDF6E4" opacity=".92"/>
       </g>
-      <path d="M0 686 Q 260 598 560 664 T 1120 636 T 1600 688 L1600 900 L0 900Z" fill="#C8E4C7" opacity=".8"/>
+
+      <!-- 远处的软云，慢慢飘 -->
+      <g id="cloudLayer" class="clouds">
+        <g class="cloud c1"><ellipse cx="292" cy="152" rx="118" ry="32"/><ellipse cx="368" cy="136" rx="66" ry="24"/></g>
+        <g class="cloud c2"><ellipse cx="1136" cy="238" rx="96" ry="27"/><ellipse cx="1078" cy="224" rx="54" ry="20"/></g>
+        <g class="cloud c3"><ellipse cx="640" cy="96" rx="78" ry="22"/><ellipse cx="606" cy="86" rx="44" ry="16"/></g>
+        <g class="cloud c4"><ellipse cx="1462" cy="330" rx="86" ry="24"/><ellipse cx="1410" cy="318" rx="48" ry="18"/></g>
+        <g class="cloud c5"><ellipse cx="122" cy="316" rx="72" ry="21"/><ellipse cx="166" cy="306" rx="40" ry="15"/></g>
+        <g class="cloud c6"><ellipse cx="880" cy="146" rx="64" ry="18"/><ellipse cx="852" cy="138" rx="34" ry="13"/></g>
+      </g>
+
+      <!-- 一小群飞鸟，翅膀轻轻拍 -->
+      <g id="birdLayer" class="birds">
+        <g transform="translate(470 176)"><g class="bird b1"><path class="wing" d="M0 0c7-9 13-9 20 0"/><path class="wing" d="M34 0c7-9 13-9 20 0"/></g></g>
+        <g transform="translate(596 142)"><g class="bird b2"><path class="wing" d="M0 0c6-8 11-8 17 0"/><path class="wing" d="M29 0c6-8 11-8 17 0"/></g></g>
+        <g transform="translate(688 208)"><g class="bird b3"><path class="wing" d="M0 0c5-7 10-7 15 0"/><path class="wing" d="M26 0c5-7 10-7 15 0"/></g></g>
+        <g transform="translate(742 118)"><g class="bird b4"><path class="wing" d="M0 0c6-8 11-8 17 0"/><path class="wing" d="M29 0c6-8 11-8 17 0"/></g></g>
+        <g transform="translate(392 236)"><g class="bird b5"><path class="wing" d="M0 0c5-7 10-7 15 0"/><path class="wing" d="M26 0c5-7 10-7 15 0"/></g></g>
+      </g>
+
+      <path d="M0 686 Q 260 598 560 664 T 1120 636 T 1600 688 L1600 900 L0 900Z" fill="#C8E4C7" opacity=".8" class="hill far"/>
       <!-- 远处的树影，让地平线不空 -->
-      <g opacity=".62">
+      <g opacity=".62" class="treeline">
         <g fill="#BFD9C0">
           <rect x="118" y="650" width="5" height="34" rx="2" fill="#C6C7A8"/>
           <ellipse cx="120" cy="644" rx="26" ry="22"/>
@@ -389,19 +472,15 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
           <ellipse cx="1510" cy="650" rx="21" ry="17"/>
         </g>
       </g>
-      <g stroke="#A8C6B0" stroke-width="2.2" fill="none" opacity=".5" stroke-linecap="round">
-        <path d="M906 214c7-9 13-9 20 0"/>
-        <path d="M940 234c5-7 10-7 15 0"/>
-        <path d="M472 176c6-8 12-8 18 0"/>
-      </g>
-      <path d="M0 742 Q 320 656 700 726 T 1600 716 L1600 900 L0 900Z" fill="#B0D7B6" opacity=".92"/>
-      <path d="M0 800 Q 400 742 820 792 T 1600 786 L1600 900 L0 900Z" fill="#9ACBA5"/>
-      <g fill="#8FC49B" opacity=".55">
+      <path d="M0 742 Q 320 656 700 726 T 1600 716 L1600 900 L0 900Z" fill="#B0D7B6" opacity=".92" class="hill mid"/>
+      <path d="M0 800 Q 400 742 820 792 T 1600 786 L1600 900 L0 900Z" fill="#9ACBA5" class="hill near"/>
+      <g fill="#8FC49B" opacity=".55" class="grass-tips">
         <path d="M180 806c6-14 14-22 20-26-6 8-9 18-10 26z"/>
         <path d="M196 806c-4-14-12-21-18-25 6 8 10 17 11 25z"/>
         <path d="M1330 812c6-14 14-22 20-26-6 8-9 18-10 26z"/>
         <path d="M1346 812c-4-14-12-21-18-25 6 8 10 17 11 25z"/>
       </g>
+      <rect id="sceneTint" width="1600" height="900" fill="#F6C89C" opacity="0"/>
     </svg>
     <div class="motes" id="motes"></div>
   </div>
@@ -415,6 +494,9 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
       <div class="growth"><i id="growthBar"></i></div>
       <button class="icon-btn" id="searchBtn" title="找一找记录和日记" aria-label="搜索记录和日记">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>
+      </button>
+      <button class="icon-btn" id="sceneBtn" title="换一换天色：白昼 / 日出 / 日落" aria-label="切换天色">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 3.4v2.2M12 18.4v2.2M3.4 12h2.2M18.4 12h2.2M5.9 5.9l1.6 1.6M16.5 16.5l1.6 1.6M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6"/></svg>
       </button>
       <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">
         <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 010 7"/><path d="M19.5 6a8.5 8.5 0 010 12"/></svg>
@@ -729,7 +811,7 @@ function sanitizeOpts(o){
   return out;
 }
 
-function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],transit:[],trash:[],sound:true,decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
+function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],transit:[],trash:[],sound:true,scene:'day',decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
 var state=fresh();
 
 /* 读本地和导入备份都走这一套清洗，字段增删只改一处 */
@@ -748,6 +830,7 @@ function normalizeStore(o){
       return t&&t.id&&(t.kind==='record'||t.kind==='diary')&&t.data&&t.data.id&&Number(t.deletedAt)>0;
     }):[],
     sound:src.sound!==false,
+    scene:(src.scene==='sunrise'||src.scene==='sunset')?src.scene:'day',
     decoLog:(src.decoLog&&src.decoLog.date)?src.decoLog:{date:'',pts:0},
     opts:sanitizeOpts(src.opts)
   };
@@ -809,6 +892,53 @@ var Sound={
   drop:function(){ this.tone(174,{dur:0.6,gain:0.065}); },
   note:function(){ var sc=[523.25,587.33,659.25,783.99,880,1046.5]; this.tone(sc[Math.floor(Math.random()*sc.length)],{dur:0.85,gain:0.045}); }
 };
+
+/* ==================== 2.5 · 天色（白昼 / 日出 / 日落） ==================== */
+var SCENES={
+  day:{name:'白昼',sky:'url(#skyG)',cloud:'url(#cloudWhite)',halo:'url(#sunG)',bird:'#9DB6AC',
+    disc:'#FDF6E4',sun:{x:1300,y:132,r:44},tint:'#F6C89C',tintOp:0,
+    hill:{far:'#C8E4C7',mid:'#B0D7B6',near:'#9ACBA5',tips:'#8FC49B'}},
+  sunrise:{name:'日出',sky:'url(#skyRise)',cloud:'url(#cloudWarm)',halo:'url(#sunWarm)',bird:'#B39A8A',
+    disc:'#FFE9C2',sun:{x:262,y:322,r:56},tint:'#F7C08F',tintOp:.14,
+    hill:{far:'#D2DFC2',mid:'#B9D3A9',near:'#A4C79C',tips:'#97BE8E'}},
+  sunset:{name:'日落',sky:'url(#skySet)',cloud:'url(#cloudDusk)',halo:'url(#sunWarm)',bird:'#A98E9A',
+    disc:'#FFD7C0',sun:{x:1236,y:428,r:64},tint:'#D9A6B9',tintOp:.18,
+    hill:{far:'#C7CFBF',mid:'#AFBFA7',near:'#9BB098',tips:'#8FA690'}}
+};
+var SCENE_ORDER=['day','sunrise','sunset'];
+function curScene(){ return SCENES[state.scene]?state.scene:'day'; }
+function applyScene(name){
+  var key=SCENES[name]?name:'day', s=SCENES[key];
+  document.body.dataset.scene=key;
+  var sky=$('#skyRect'), halo=$('#sunHalo'), disc=$('#sunDisc');
+  if(sky) sky.setAttribute('fill',s.sky);
+  if(halo){
+    halo.setAttribute('fill',s.halo);
+    halo.setAttribute('cx',s.sun.x); halo.setAttribute('cy',s.sun.y); halo.setAttribute('r',s.sun.r*5.4);
+  }
+  if(disc){
+    disc.setAttribute('fill',s.disc);
+    disc.setAttribute('cx',s.sun.x); disc.setAttribute('cy',s.sun.y); disc.setAttribute('r',s.sun.r);
+  }
+  [].slice.call(document.querySelectorAll('.cloud')).forEach(function(c){ c.style.fill=s.cloud; });
+  [].slice.call(document.querySelectorAll('.bird')).forEach(function(b){ b.style.stroke=s.bird; });
+  [].slice.call(document.querySelectorAll('.hill')).forEach(function(h){
+    var cls=h.classList.contains('far')?'far':(h.classList.contains('mid')?'mid':'near');
+    h.setAttribute('fill',s.hill[cls]);
+  });
+  var tips=document.querySelector('.grass-tips'); if(tips) tips.setAttribute('fill',s.hill.tips);
+  var tint=$('#sceneTint');
+  if(tint){ tint.setAttribute('fill',s.tint); tint.style.opacity=s.tintOp; }
+  var btn=$('#sceneBtn');
+  if(btn){ btn.title='现在是'+s.name+'的天色，点一下换一换'; btn.dataset.scene=key; }
+  return s.name;
+}
+function cycleScene(){
+  var i=SCENE_ORDER.indexOf(curScene());
+  var next=SCENE_ORDER[(i+1)%SCENE_ORDER.length];
+  state.scene=next; save(); applyScene(next);
+  Sound.soft(); toast('换成了'+SCENES[next].name+'的天色');
+}
 
 /* ==================== 3 · 积分与成长 ==================== */
 function growthOf(p){
@@ -2501,9 +2631,12 @@ function syncSoundBtn(){
   $('#soundBtn').title=state.sound?'音效已开':'音效已关';
 }
 
+$('#sceneBtn').addEventListener('click',cycleScene);
+
 /* ==================== 13 · 启动 ==================== */
 function renderAll(instant){
   renderHUD();
+  applyScene(curScene());
   Object.keys(OPT_FIELDS).forEach(rebuildSelect);
   syncAllOther();
   setGrowth(growthOf(state.points),!!instant);
