@@ -1,0 +1,7 @@
+# 系统与临时文件
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+# Office 打开文件时产生的锁定文件
+~$*
