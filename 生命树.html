@@ -178,6 +178,7 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .field select{background-image:linear-gradient(45deg,transparent 49%,#8FA795 50%),linear-gradient(-45deg,transparent 49%,#8FA795 50%);background-position:calc(100% - 17px) 17px,calc(100% - 12px) 17px;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
 .field textarea{resize:vertical;line-height:1.75;min-height:64px}
 .field select:focus,.field textarea:focus,.field input:focus{border-color:rgba(129,180,148,.85);box-shadow:0 0 0 3px rgba(160,205,175,.18)}
+.field .other-input{margin-top:2px;background:rgba(252,255,251,.98);border-style:dashed}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:0;border-radius:13px;font-size:12.5px;letter-spacing:.08em;cursor:pointer;transition:transform .25s,box-shadow .25s,background .25s}
 .btn em{font-style:normal;font-size:10.5px;opacity:.72;letter-spacing:.04em}
 .btn.primary{background:linear-gradient(135deg,#9CCBA5,#7FB891);color:#fff;box-shadow:0 8px 20px rgba(110,168,132,.32)}
@@ -666,6 +667,8 @@ var OPT_FIELDS={
   dmood:{sel:'#dMood',label:'日记心情',empty:'不贴标签'}
 };
 var OPT_MAX=12;
+var OTHER='__other__';
+var OTHER_LABEL='其他…（自己写）';
 function sanitizeOpts(o){
   var out={};
   Object.keys(OPT_FIELDS).forEach(function(k){ out[k]=[]; });
@@ -1304,14 +1307,23 @@ function renderRecordList(){
 
 $('#recordForm').addEventListener('submit',function(e){
   e.preventDefault();
-  var mood=$('#fMood').value;
-  if(!mood){ toast('先选一个今天的心情'); Sound.soft(); $('#fMood').focus(); return; }
-  var rec={id:uid(),ts:Date.now(),mood:mood,note:$('#fNote').value.trim(),
-    food:$('#fFood').value,sleep:$('#fSleep').value,body:$('#fBody').value};
+  var moodV=fieldValue('mood',true);
+  if(!moodV.ok){ fieldValue('mood'); return; }
+  if(!moodV.val){ toast('先选一个今天的心情'); Sound.soft(); $('#fMood').focus(); return; }
+  var miss=firstMissingOther();
+  if(miss){ fieldValue(miss.field); return; }
+  var foodV=fieldValue('food',true), sleepV=fieldValue('sleep',true), bodyV=fieldValue('body',true);
+  var rec={id:uid(),ts:Date.now(),mood:moodV.val,note:$('#fNote').value.trim(),
+    food:foodV.val,sleep:sleepV.val,body:bodyV.val};
+  ['mood','food','sleep','body'].forEach(function(k){
+    var v=k==='mood'?moodV:(k==='food'?foodV:(k==='sleep'?sleepV:bodyV));
+    if(v.val) absorbOption(k,v.val);
+  });
   state.records.push(rec);
   addPoints(PTS.record,true); save();
   renderCards(); renderRecordList();
   this.reset();
+  syncAllOther();
   Sound.chime();
   say('记下了，卡片挂上枝头 +'+PTS.record);
   setTimeout(function(){
@@ -1348,11 +1360,67 @@ function rebuildSelect(key){
   var html='<option value="">'+f.empty+'</option>';
   (BUILTIN[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
   (state.opts[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
+  html+='<option value="'+OTHER+'">'+OTHER_LABEL+'</option>';
   sel.innerHTML=html;
   if(cur&&cur!==''){
     var real=[].slice.call(sel.options).filter(function(o){return o.value===cur;})[0];
     if(real) sel.value=cur;
   }
+}
+
+/* ---- 下拉里的「其他…」：选中后当场写，不用先去选项面板加 ---- */
+function otherInput(key){
+  return document.getElementById('other-'+key);
+}
+function initOtherInputs(){
+  Object.keys(OPT_FIELDS).forEach(function(key){
+    var f=OPT_FIELDS[key], sel=$(f.sel); if(!sel) return;
+    if(otherInput(key)) return;
+    var inp=document.createElement('input');
+    inp.type='text'; inp.id='other-'+key; inp.className='other-input';
+    inp.maxLength=12; inp.setAttribute('data-otherkey',key);
+    inp.placeholder='写成你自己的话，比如「闷闷的在好转」';
+    inp.hidden=true;
+    sel.parentNode.insertBefore(inp,sel.nextSibling);
+  });
+}
+function syncOther(key){
+  var f=OPT_FIELDS[key], sel=$(f.sel), inp=otherInput(key);
+  if(!f||!sel||!inp) return;
+  var on=sel.value===OTHER;
+  inp.hidden=!on;
+  if(on) setTimeout(function(){ try{ inp.focus(); }catch(e){} },60);
+}
+function syncAllOther(){ Object.keys(OPT_FIELDS).forEach(syncOther); }
+
+/* 取出字段真正要用的值：选了「其他」就必须把文字写上 */
+function fieldValue(key,quiet){
+  var f=OPT_FIELDS[key], sel=$(f.sel);
+  if(!f||!sel) return {ok:true,val:'',field:key};
+  if(sel.value!==OTHER) return {ok:true,val:sel.value,field:key};
+  var inp=otherInput(key);
+  var val=((inp&&inp.value)||'').trim().slice(0,12);
+  if(!val){
+    if(!quiet){ toast('选了「其他」，在下面写一句自己的'+f.label); Sound.soft(); if(inp) inp.focus(); }
+    return {ok:false,val:'',field:key,label:f.label};
+  }
+  return {ok:true,val:val,field:key};
+}
+function firstMissingOther(){
+  var keys=Object.keys(OPT_FIELDS), bad=null;
+  keys.forEach(function(k){ if(bad) return; var v=fieldValue(k,true); if(!v.ok) bad=v; });
+  return bad;
+}
+/* 自定义写下的词顺手收进下拉，下次直接选 */
+function absorbOption(key,val){
+  if(!val) return;
+  var all=(BUILTIN[key]||[]).concat(state.opts[key]||[]);
+  if(all.indexOf(val)>=0) return;
+  if((state.opts[key]||[]).length>=OPT_MAX) return;
+  state.opts[key].push(val);
+  rebuildSelect(key); renderOptEditors();
+  var f=OPT_FIELDS[key], sel=f?$(f.sel):null;
+  if(sel) sel.value=val;
 }
 
 function optGroupHTML(key){
@@ -1410,6 +1478,21 @@ document.addEventListener('keydown',function(e){
   var inp=e.target.closest('.opt-input'); if(!inp) return;
   e.preventDefault();
   addCustomOption(inp.dataset.optkey);
+});
+
+/* 下拉选到「其他…」时，把自定义输入框放出来 */
+document.addEventListener('change',function(e){
+  var sel=e.target;
+  if(!sel||sel.tagName!=='SELECT') return;
+  Object.keys(OPT_FIELDS).forEach(function(k){
+    if(OPT_FIELDS[k].sel==='#'+sel.id) syncOther(k);
+  });
+});
+/* 在「其他」框里按回车，不提交表单，只提示可以点保存 */
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter') return;
+  var inp=e.target.closest('.other-input'); if(!inp) return;
+  if(e.target.tagName==='INPUT'){ e.preventDefault(); toast('写好了，点下面的按钮保存'); }
 });
 
 
@@ -1709,11 +1792,15 @@ $('#diaryForm').addEventListener('submit',function(e){
   e.preventDefault();
   var text=$('#dText').value.trim();
   if(!text){ toast('先写几句话吧'); Sound.soft(); $('#dText').focus(); return; }
-  var d={id:uid(),ts:Date.now(),text:text,mood:$('#dMood').value,state:'open'};
+  var moodV=fieldValue('dmood',true);
+  if(!moodV.ok){ fieldValue('dmood'); return; }
+  var d={id:uid(),ts:Date.now(),text:text,mood:moodV.val,state:'open'};
+  if(moodV.val) absorbOption('dmood',moodV.val);
   state.diaries.push(d);
   addPoints(PTS.diary,true); save();
   renderDiaryList();
   this.reset();
+  syncAllOther();
   Sound.chime();
   say('写完了，收进树洞里 +'+PTS.diary);
 });
@@ -2242,6 +2329,7 @@ function renderAll(instant){
   renderHUD();
   Object.keys(OPT_FIELDS).forEach(rebuildSelect);
   renderOptEditors();
+  syncAllOther();
   setGrowth(growthOf(state.points),!!instant);
   renderCards();
   renderRecordList();
@@ -2255,6 +2343,7 @@ function renderAll(instant){
 function boot(){
   load();
   captureBuiltins();
+  initOtherInputs();
   buildTree();
   buildGround();
   buildMotes();
