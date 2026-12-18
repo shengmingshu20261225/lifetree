@@ -99,6 +99,8 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard-reset{display:none;margin:8px 0 0;border:0;border-radius:8px;padding:4px 10px;background:rgba(160,192,172,.2);color:#5F7C6B;font-size:10px;letter-spacing:.04em;cursor:pointer}
 .rcard-reset:hover{background:rgba(160,192,172,.36)}
 .rcard.moved .rcard-reset{display:inline-block}
+.rcard-park{display:inline-block;margin:6px 0 0 5px;border:0;border-radius:8px;padding:4px 10px;background:rgba(159,190,205,.18);color:#4B7280;font-size:10px;letter-spacing:.04em;cursor:pointer}
+.rcard-park:hover{background:rgba(159,190,205,.34)}
 .rcard-hint{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:4px;font-size:9.5px;color:#B6C7BC;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
 .rcard:hover .rcard-hint{opacity:1}
 /* 卡片的旋转手柄：展开时才出现，拖它绕一圈 */
@@ -225,6 +227,24 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .dacts button:hover{background:rgba(160,192,172,.32)}
 .dacts button[data-act="del"]:hover{background:rgba(224,170,170,.35);color:#A2635F}
 .buried-note{display:flex;align-items:center;gap:8px;padding:14px 12px;border-radius:12px;background:rgba(219,232,214,.5);font-size:11px;color:#6B8474;line-height:1.8;letter-spacing:.03em}
+
+/* ================= 中转站 ================= */
+.titem{padding:11px 13px;border-radius:14px;background:rgba(255,255,255,.84);border:1px solid rgba(160,192,172,.26)}
+.titem-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.ttag{font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(178,214,186,.4);color:#4B6E58;letter-spacing:.04em;white-space:nowrap}
+.ttag.diary{background:rgba(201,188,232,.36);color:#5D5178}
+.tdate{font-size:9.5px;color:var(--ink3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttitle{font-size:12px;color:#44584C;margin-bottom:2px}
+.ttext{margin:0 0 7px;font-size:11px;line-height:1.8;color:#61766A;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tacts{display:flex;gap:6px;flex-wrap:wrap}
+.tacts button{border:0;background:rgba(160,192,172,.15);color:#5F7C6B;font-size:10.5px;padding:4px 10px;border-radius:8px;cursor:pointer;letter-spacing:.04em;transition:background .2s}
+.tacts button:hover{background:rgba(160,192,172,.32)}
+.tacts button[data-tact="drop"]:hover{background:rgba(224,170,170,.35);color:#A2635F}
+.sres-tag.transit{background:rgba(159,190,205,.34);color:#46626E}
+.dock-num{display:inline-grid;place-items:center;min-width:14px;height:14px;margin-left:4px;padding:0 3px;border-radius:999px;background:rgba(126,170,138,.92);color:#fff;font-size:9px;font-style:normal;vertical-align:2px;letter-spacing:0}
+.dock-num[hidden]{display:none}
+.ri-park{width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:#A9BBB0;cursor:pointer;font-size:14px;line-height:1;display:grid;place-items:center;transition:background .2s,color .2s;flex:none}
+.ri-park:hover{background:rgba(159,190,205,.3);color:#4B7280}
 
 .tabs{display:flex;gap:6px;margin-bottom:12px;padding:4px;border-radius:12px;background:rgba(160,192,172,.14)}
 .tab{flex:1;border:0;background:transparent;padding:7px 0;border-radius:9px;font-size:11.5px;color:#6B8474;cursor:pointer;letter-spacing:.06em;transition:background .25s,color .25s}
@@ -608,6 +628,24 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
     </div>
   </aside>
 
+  <!-- ===== 面板四：中转站 ===== -->
+  <aside class="panel" id="panelTransit" aria-hidden="true">
+    <div class="panel-head">
+      <div>
+        <h2>中转站</h2>
+        <p>先放一放，想好了再拿回去</p>
+      </div>
+      <button class="panel-close" data-close="transit">×</button>
+    </div>
+    <div class="panel-body">
+      <div class="buried-note">
+        <span>卡片和日记都能先挪进来放一放：树和列表会空出来，生命值一分不动。想留着就取回，不想要了再删——在中转站里删掉才扣分。</span>
+      </div>
+      <div class="section-title"><span>暂时放着的</span><span class="muted" id="transitCount">0 件</span></div>
+      <div class="list" id="transitList"></div>
+    </div>
+  </aside>
+
   <!-- ===== 底部导航 ===== -->
   <nav class="dock">
     <div class="dock-inner">
@@ -622,6 +660,10 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
       <button class="dock-btn" data-panel="diary">
         <svg viewBox="0 0 24 24"><path d="M5 5.5A1.5 1.5 0 016.5 4H18v16H6.5A1.5 1.5 0 015 18.5z"/><path d="M9 8.5h5M9 12h5M9 15.5h3"/></svg>
         <span>律动树洞</span>
+      </button>
+      <button class="dock-btn" data-panel="transit">
+        <svg viewBox="0 0 24 24"><path d="M4.5 8.5h15V19a1 1 0 01-1 1h-13a1 1 0 01-1-1z"/><path d="M4.5 8.5L6 5h12l1.5 3.5"/><path d="M10 12.5h4"/></svg>
+        <span>中转站<i class="dock-num" id="dockTransit" hidden>0</i></span>
       </button>
     </div>
   </nav>
@@ -687,8 +729,26 @@ function sanitizeOpts(o){
   return out;
 }
 
-function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],sound:true,decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
+function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],transit:[],sound:true,decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
 var state=fresh();
+
+/* 读本地和导入备份都走这一套清洗，字段增删只改一处 */
+function normalizeStore(o){
+  var src=(o&&typeof o==='object')?o:{};
+  return {
+    v:1,
+    points:Math.max(0,Number(src.points)||0),
+    records:Array.isArray(src.records)?src.records.filter(function(r){return r&&r.id;}):[],
+    diaries:Array.isArray(src.diaries)?src.diaries.filter(function(d){return d&&d.id;}):[],
+    decos:Array.isArray(src.decos)?src.decos.filter(function(d){return d&&d.id;}):[],
+    transit:Array.isArray(src.transit)?src.transit.filter(function(t){
+      return t&&t.id&&(t.kind==='record'||t.kind==='diary')&&t.data&&t.data.id;
+    }):[],
+    sound:src.sound!==false,
+    decoLog:(src.decoLog&&src.decoLog.date)?src.decoLog:{date:'',pts:0},
+    opts:sanitizeOpts(src.opts)
+  };
+}
 
 function load(){
   try{
@@ -696,16 +756,7 @@ function load(){
     if(!raw) return;
     var o=JSON.parse(raw);
     if(!o||typeof o!=='object') return;
-    state={
-      v:1,
-      points:Math.max(0,Number(o.points)||0),
-      records:Array.isArray(o.records)?o.records.filter(function(r){return r&&r.id;}):[],
-      diaries:Array.isArray(o.diaries)?o.diaries.filter(function(d){return d&&d.id;}):[],
-      decos:Array.isArray(o.decos)?o.decos.filter(function(d){return d&&d.id;}):[],
-      sound:o.sound!==false,
-      decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0},
-      opts:sanitizeOpts(o.opts)
-    };
+    state=normalizeStore(o);
   }catch(e){ console.warn('本地数据读取失败',e); }
 }
 var saveWarned=false, storageWarnPending=false;
@@ -1085,7 +1136,8 @@ function detailHTML(r){
       '<button type="button" data-act="rot0" title="恢复水平">摆正</button>'+
       '<span class="rcard-deg">'+Math.round(r.cr||0)+'°</span>'+
     '</div>'+
-    '<button class="rcard-reset" type="button" data-act="reset">放回枝头</button>';
+    '<button class="rcard-reset" type="button" data-act="reset">放回枝头</button>'+
+    '<button class="rcard-park" type="button" data-act="park">先放中转站</button>';
 }
 
 function renderCards(){
@@ -1275,6 +1327,12 @@ cardLayer.addEventListener('click',function(e){
   if(Date.now()-lastCardDrag<360) return;   /* 刚拖完的那一下不算点击 */
   var reset=e.target.closest('[data-act="reset"]');
   if(reset){ resetCardPos(reset.closest('.rcard')); Sound.soft(); return; }
+  var park=e.target.closest('[data-act="park"]');
+  if(park){
+    var pc=park.closest('.rcard');
+    if(pc) parkItem('record',pc.dataset.id);
+    return;
+  }
   var act=e.target.closest('.rcard-acts [data-act]');
   if(act){
     var card=act.closest('.rcard'), rec=cardRecOf(card);
@@ -1301,6 +1359,7 @@ function renderRecordList(){
     return '<div class="ritem" data-id="'+r.id+'"><div class="ri-main">'+
       '<div class="ri-mood">'+line+'</div>'+
       '<div class="ri-date">'+fmtDate(r.ts)+' '+fmtTime(r.ts)+'</div></div>'+
+      '<button class="ri-park" data-park="'+r.id+'" title="先放到中转站">⇢</button>'+
       '<button class="ri-del" data-del="'+r.id+'" title="删除这条">×</button></div>';
   }).join('');
 }
@@ -1330,6 +1389,11 @@ $('#recordForm').addEventListener('submit',function(e){
     var c=cardLayer.querySelector('[data-id="'+rec.id+'"]');
     if(c) c.classList.add('open');
   },420);
+});
+
+$('#recordList').addEventListener('click',function(e){
+  var park=e.target.closest('[data-park]'); if(!park) return;
+  parkItem('record',park.dataset.park);
 });
 
 $('#recordList').addEventListener('click',function(e){
@@ -1772,8 +1836,8 @@ function renderDiaryList(){
   box.innerHTML=list.map(function(d){
     var folded=d.state==='folded';
     var acts=diaryTab==='buried'
-      ? '<button data-act="dig">挖出来</button><button data-act="del">删除</button>'
-      : '<button data-act="fold">'+(folded?'展开':'折叠')+'</button><button data-act="bury">埋进地下</button><button data-act="del">删除</button>';
+      ? '<button data-act="dig">挖出来</button><button data-act="park">暂存</button><button data-act="del">删除</button>'
+      : '<button data-act="fold">'+(folded?'展开':'折叠')+'</button><button data-act="bury">埋进地下</button><button data-act="park">暂存</button><button data-act="del">删除</button>';
     return '<div class="ditem'+(folded?' folded':'')+'" data-id="'+d.id+'">'+
       '<div class="ditem-top"><span class="dtag">'+esc(d.mood||'无标签')+'</span>'+
       '<span class="ddate">'+fmtDate(d.ts)+' '+fmtTime(d.ts)+'</span></div>'+
@@ -1812,6 +1876,7 @@ $('#diaryList').addEventListener('click',function(e){
   var act=b.dataset.act;
 
   if(act==='fold'){ d.state=(d.state==='folded')?'open':'folded'; save(); renderDiaryList(); Sound.soft(); return; }
+  if(act==='park'){ parkItem('diary',d.id); return; }
   if(act==='bury'){ d.state='buried'; save(); renderDiaryList(); Sound.drop(); toast('埋进树下了，点树下的小门可以挖出来'); return; }
   if(act==='dig'){ d.state='folded'; save(); renderDiaryList(); Sound.soft(); toast('挖出来了'); return; }
   if(act==='del'){
@@ -1842,6 +1907,82 @@ $$('.toy').forEach(function(b){
   b.addEventListener('click',function(){
     if(b.dataset.toy==='slime') openSlime(); else openKeys();
   });
+});
+
+/* ==================== 8.5 · 中转站（卡片与日记先放一放） ==================== */
+function renderTransit(){
+  if(!Array.isArray(state.transit)) state.transit=[];
+  var badge=$('#dockTransit');
+  if(badge){
+    var n=state.transit.length;
+    if(n){ badge.hidden=false; badge.textContent=n; } else { badge.hidden=true; }
+  }
+  var cnt=$('#transitCount');
+  if(cnt) cnt.textContent=state.transit.length?(state.transit.length+' 件'):'0 件';
+  var box=$('#transitList'); if(!box) return;
+  if(!state.transit.length){
+    box.innerHTML='<div class="empty">这里空着。<br>卡片和日记都能先挪进来。</div>';
+    return;
+  }
+  box.innerHTML=state.transit.slice().sort(function(a,b){return b.movedAt-a.movedAt;}).map(function(t){
+    var d=t.data||{}, isRec=t.kind==='record';
+    var title=isRec?(d.mood||'身心记录'):(d.mood||'无标签');
+    var body=isRec
+      ? [d.note,d.food,d.sleep,d.body].filter(function(x){return x;}).join(' · ')
+      : String(d.text||'');
+    return '<div class="titem" data-id="'+t.id+'">'+
+      '<div class="titem-top"><span class="ttag'+(isRec?'':' diary')+'">'+(isRec?'卡片':'日记')+'</span>'+
+      '<span class="tdate">'+fmtDate(d.ts||t.movedAt)+' '+fmtTime(d.ts||t.movedAt)+' 放入</span></div>'+
+      '<div class="ttitle">'+esc(title)+'</div>'+
+      (body?'<p class="ttext">'+esc(body.slice(0,90))+'</p>':'')+
+      '<div class="tacts"><button type="button" data-tact="back">取回</button>'+
+      '<button type="button" data-tact="drop">不要了</button></div></div>';
+  }).join('');
+}
+
+function parkItem(kind,id){
+  var list=kind==='record'?state.records:state.diaries;
+  var item=list.filter(function(x){return x.id===id;})[0];
+  if(!item) return false;
+  if(kind==='record') state.records=state.records.filter(function(x){return x.id!==id;});
+  else state.diaries=state.diaries.filter(function(x){return x.id!==id;});
+  state.transit.push({id:uid(),kind:kind,movedAt:Date.now(),data:item});
+  save();
+  renderCards(); renderRecordList(); renderDiaryList(); renderTransit();
+  Sound.drop();
+  say('先挪到中转站了，生命值没变');
+  return true;
+}
+
+function unparkItem(tid){
+  var t=state.transit.filter(function(x){return x.id===tid;})[0];
+  if(!t) return;
+  state.transit=state.transit.filter(function(x){return x.id!==tid;});
+  if(t.kind==='record') state.records.push(t.data); else state.diaries.push(t.data);
+  save();
+  renderCards(); renderRecordList(); renderDiaryList(); renderTransit();
+  Sound.tap();
+  toast('取回来了，还是原来的样子');
+}
+
+function dropTransit(tid){
+  var t=state.transit.filter(function(x){return x.id===tid;})[0];
+  if(!t) return;
+  var cut=t.kind==='record'?PTS.delRecord:PTS.delDiary;
+  askConfirm('中转站里的这件不要了吗？<br>删掉就找不回来了，生命值会减少 '+Math.abs(cut)+' 点。','删掉它').then(function(ok){
+    if(!ok) return;
+    state.transit=state.transit.filter(function(x){return x.id!==tid;});
+    addPoints(cut,true); save();
+    renderTransit();
+    say('删掉了 '+cut);
+  });
+}
+
+$('#transitList').addEventListener('click',function(e){
+  var b=e.target.closest('[data-tact]'); if(!b) return;
+  var host=b.closest('.titem'); if(!host) return;
+  if(b.dataset.tact==='back') unparkItem(host.dataset.id);
+  else dropTransit(host.dataset.id);
 });
 
 /* ==================== 9 · 解压小组件 ==================== */
@@ -2113,16 +2254,7 @@ function openDataModal(){
       try{
         var o=JSON.parse(String(fr.result));
         if(!o||typeof o!=='object'||!Array.isArray(o.records)) throw new Error('格式不对');
-        state={
-          v:1,
-          points:Math.max(0,Number(o.points)||0),
-          records:o.records||[],
-          diaries:Array.isArray(o.diaries)?o.diaries:[],
-          decos:Array.isArray(o.decos)?o.decos:[],
-          sound:o.sound!==false,
-          decoLog:(o.decoLog&&o.decoLog.date)?o.decoLog:{date:'',pts:0},
-          opts:sanitizeOpts(o.opts)
-        };
+        state=normalizeStore(o);
         save(); renderAll(true);
         closeModal();
         toast('恢复了 '+state.records.length+' 条记录、'+state.diaries.length+' 篇日记');
@@ -2165,6 +2297,11 @@ function searchAll(q){
   state.diaries.forEach(function(d){
     if(!lq||has(d.text)||has(d.mood)) out.push({kind:'diary',id:d.id,ts:d.ts,title:d.mood||'无标签',body:d.text,state:d.state});
   });
+  state.transit.forEach(function(t){
+    var d=t.data||{}, isRec=t.kind==='record';
+    var parts=(isRec?[d.mood,d.note,d.food,d.sleep,d.body]:[d.text,d.mood]).filter(function(x){return x;});
+    if(!lq||parts.some(has)) out.push({kind:'transit',id:t.id,ts:d.ts||t.movedAt,title:(isRec?'卡片·':'日记·')+(d.mood||(isRec?'身心记录':'无标签')),body:parts.join(' · '),state:'transit'});
+  });
   out.sort(function(a,b){ return b.ts-a.ts; });
   return out;
 }
@@ -2184,7 +2321,9 @@ function renderSearch(q){
   box.innerHTML=list.map(function(it){
     var tag=it.kind==='record'
       ? '<span class="sres-tag">记录</span>'
-      : '<span class="sres-tag diary'+(it.state==='buried'?' buried':'')+'">'+(it.state==='buried'?'地下':'日记')+'</span>';
+      : (it.kind==='transit'
+        ? '<span class="sres-tag transit">中转</span>'
+        : '<span class="sres-tag diary'+(it.state==='buried'?' buried':'')+'">'+(it.state==='buried'?'地下':'日记')+'</span>');
     return '<button class="sres" type="button" data-kind="'+it.kind+'" data-id="'+esc(it.id)+'">'+
       '<span class="sres-top">'+tag+'<span class="sres-title">'+hl(it.title,q)+'</span>'+
       '<span class="sres-date">'+fmtDate(it.ts)+' '+fmtTime(it.ts)+'</span></span>'+
@@ -2244,17 +2383,25 @@ function gotoDiary(id){
   openPanel('diary'); renderDiaryList();
   setTimeout(function(){ flashRow('#diaryList .ditem[data-id="'+id+'"]'); },250);
 }
+function gotoTransit(id){
+  openPanel('transit'); renderTransit();
+  setTimeout(function(){ flashRow('#transitList .titem[data-id="'+id+'"]'); },250);
+}
 
 $('#searchBtn').addEventListener('click',openSearch);
 document.addEventListener('click',function(e){
   var b=e.target.closest('.sres'); if(!b) return;
   var kind=b.dataset.kind, id=b.dataset.id;
   closeModal();
-  setTimeout(function(){ if(kind==='record') gotoRecord(id); else gotoDiary(id); },220);
+  setTimeout(function(){
+    if(kind==='record') gotoRecord(id);
+    else if(kind==='transit') gotoTransit(id);
+    else gotoDiary(id);
+  },220);
 });
 
 /* ==================== 11 · 面板与布局 ==================== */
-var panels={record:$('#panelRecord'),deco:$('#panelDeco'),diary:$('#panelDiary')};
+var panels={record:$('#panelRecord'),deco:$('#panelDeco'),diary:$('#panelDiary'),transit:$('#panelTransit')};
 var activePanel=null;
 
 function openPanel(name){
@@ -2265,6 +2412,7 @@ function openPanel(name){
   $$('.dock-btn').forEach(function(b){ b.classList.toggle('active',b.dataset.panel===name); });
   activePanel=name;
   if(name==='deco') renderAssetGrid();
+  if(name==='transit') renderTransit();
   Sound.soft();
 }
 function closePanels(){
@@ -2337,6 +2485,7 @@ function renderAll(instant){
   renderAssetGrid();
   renderDecoLayer();
   renderDecoList();
+  renderTransit();
   syncSoundBtn();
 }
 
