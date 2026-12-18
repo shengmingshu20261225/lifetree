@@ -84,7 +84,7 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard-mood{font-size:12px;font-weight:500;color:#41594A}
 .rcard-date{font-size:10px;color:var(--ink3);letter-spacing:.06em}
 .rcard-more{position:absolute;right:7px;top:8px;font-size:10px;color:#B6C7BC}
-.rcard-detail{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-height:0;overflow:hidden;opacity:0;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .35s;width:186px}
+.rcard-detail{position:absolute;left:50%;top:100%;transform:translateX(-50%) rotate(calc(-1 * var(--r,0deg)));transform-origin:50% 0;max-height:0;overflow:hidden;opacity:0;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .35s;width:186px}
 .rcard.open .rcard-detail{max-height:260px;opacity:1}
 .rcard-inner{margin-top:6px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid rgba(160,192,172,.3);box-shadow:0 8px 20px rgba(78,110,92,.1);font-size:11.5px;line-height:1.75;color:#5A6E63}
 .rcard-inner dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
@@ -101,6 +101,14 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard.moved .rcard-reset{display:inline-block}
 .rcard-hint{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:4px;font-size:9.5px;color:#B6C7BC;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
 .rcard:hover .rcard-hint{opacity:1}
+/* 卡片的旋转手柄：展开时才出现，拖它绕一圈 */
+.rcard-rot{position:absolute;right:-24px;top:6px;width:19px;height:19px;border-radius:50%;background:rgba(255,255,255,.96);border:1px solid rgba(150,190,165,.7);box-shadow:0 3px 8px rgba(78,110,92,.2);display:none;place-items:center;cursor:grab;touch-action:none;z-index:6;color:#5E7C6B;font-size:10px;line-height:1;user-select:none}
+.rcard.open .rcard-rot{display:grid}
+.rcard-rot.dragging{cursor:grabbing;background:#fff}
+.rcard-acts{display:flex;gap:5px;margin:7px 0 0;flex-wrap:wrap}
+.rcard-acts button{border:0;border-radius:7px;background:rgba(160,192,172,.18);color:#5F7C6B;font-size:9.5px;padding:3px 8px;cursor:pointer;letter-spacing:.04em;transition:background .2s}
+.rcard-acts button:hover{background:rgba(160,192,172,.34)}
+.rcard-acts .rcard-deg{font-size:9.5px;color:var(--ink3);align-self:center;letter-spacing:.02em}
 
 /* ================= 自定义选项 ================= */
 .opt-panel{margin-top:16px;border-radius:14px;background:rgba(160,192,172,.10);border:1px solid rgba(160,192,172,.24);padding:0 12px}
@@ -1068,6 +1076,12 @@ function detailHTML(r){
   if(r.body) rows.push('<dt>身体</dt><dd>'+esc(r.body)+'</dd>');
   if(r.note) rows.push('<dt>想说的</dt><dd>'+esc(r.note)+'</dd>');
   return '<dl>'+rows.join('')+'</dl><p class="rcard-time">'+fmtDate(r.ts)+' '+fmtTime(r.ts)+'</p>'+
+    '<div class="rcard-acts">'+
+      '<button type="button" data-act="rotL" title="左转 15°">↺</button>'+
+      '<button type="button" data-act="rotR" title="右转 15°">↻</button>'+
+      '<button type="button" data-act="rot0" title="恢复水平">摆正</button>'+
+      '<span class="rcard-deg">'+Math.round(r.cr||0)+'°</span>'+
+    '</div>'+
     '<button class="rcard-reset" type="button" data-act="reset">放回枝头</button>';
 }
 
@@ -1081,11 +1095,14 @@ function renderCards(){
     var a=anchors[i%anchors.length];
     var el=document.createElement('div');
     el.className='rcard'+(r.cx!=null&&r.cy!=null?' moved':'');
-    el.style.setProperty('--r',((i%2?1:-1)*(1.6+i*0.7)).toFixed(2)+'deg');
+    var deg=(r.cr!=null)?r.cr:((i%2?1:-1)*(1.6+i*0.7));
+    deg=Math.round(deg*10)/10;
+    el.style.setProperty('--r',deg+'deg');
     el.style.animationDelay=(0.1*i)+'s';
     el.dataset.ax=a.x; el.dataset.ay=(a.y+rep*52); el.dataset.id=r.id;
     if(r.cx!=null&&r.cy!=null){ el.dataset.cx=r.cx; el.dataset.cy=r.cy; }
     el.innerHTML='<span class="rcard-hint">可以拖到别处</span>'+
+      '<span class="rcard-rot" title="拖着我转一圈">↻</span>'+
       '<button class="rcard-btn" type="button">'+
         '<span class="rcard-mood">'+esc(r.mood||'记录了')+'</span>'+
         '<span class="rcard-date">'+fmtDate(r.ts)+'</span>'+
@@ -1203,10 +1220,66 @@ function resetCardPos(card){
   toast('放回枝头了');
 }
 
+/* ---- 卡片旋转：拖手柄任意角度，或按 15° 步进 ---- */
+function cardRecOf(card){ return card?state.records.filter(function(r){return r.id===card.dataset.id;})[0]:null; }
+
+function setCardRot(card,deg){
+  if(!card) return 0;
+  var d=Math.round((((deg%360)+360)%360)*10)/10;
+  var rec=cardRecOf(card);
+  if(rec) rec.cr=d;
+  card.style.setProperty('--r',d+'deg');
+  var out=card.querySelector('.rcard-deg');
+  if(out) out.textContent=Math.round(d)+'°';
+  return d;
+}
+
+var cardRotDrag=null;
+cardLayer.addEventListener('pointerdown',function(e){
+  var h=e.target.closest('.rcard-rot'); if(!h) return;
+  var card=h.closest('.rcard'); if(!card) return;
+  e.preventDefault(); e.stopPropagation();
+  var box=card.getBoundingClientRect();
+  var cx=box.left+box.width/2, cy=box.top+box.height/2;
+  var rec=cardRecOf(card);
+  cardRotDrag={card:card,r0:rec?Math.round(rec.cr||0):0,
+    a0:Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI,cx:cx,cy:cy};
+  h.classList.add('dragging');
+  window.addEventListener('pointermove',onCardRotMove);
+  window.addEventListener('pointerup',onCardRotUp);
+  window.addEventListener('pointercancel',onCardRotUp);
+});
+function onCardRotMove(e){
+  if(!cardRotDrag) return;
+  var a=Math.atan2(e.clientY-cardRotDrag.cy,e.clientX-cardRotDrag.cx)*180/Math.PI;
+  setCardRot(cardRotDrag.card,cardRotDrag.r0+(a-cardRotDrag.a0));
+}
+function onCardRotUp(){
+  window.removeEventListener('pointermove',onCardRotMove);
+  window.removeEventListener('pointerup',onCardRotUp);
+  window.removeEventListener('pointercancel',onCardRotUp);
+  if(!cardRotDrag) return;
+  var d=cardRotDrag; cardRotDrag=null;
+  var h=d.card.querySelector('.rcard-rot');
+  if(h) h.classList.remove('dragging');
+  save(); Sound.tap();
+  lastCardDrag=Date.now();
+  var rec=cardRecOf(d.card);
+  toast('卡片转了 '+Math.round(rec?rec.cr||0:0)+'°');
+}
+
 cardLayer.addEventListener('click',function(e){
   if(Date.now()-lastCardDrag<360) return;   /* 刚拖完的那一下不算点击 */
   var reset=e.target.closest('[data-act="reset"]');
   if(reset){ resetCardPos(reset.closest('.rcard')); Sound.soft(); return; }
+  var act=e.target.closest('.rcard-acts [data-act]');
+  if(act){
+    var card=act.closest('.rcard'), rec=cardRecOf(card);
+    if(act.dataset.act==='rot0'){ setCardRot(card,0); save(); Sound.soft(); toast('摆正了'); return; }
+    var base=rec?(rec.cr||0):0;
+    setCardRot(card,base+(act.dataset.act==='rotR'?15:-15));
+    save(); Sound.tap(); return;
+  }
   var btn=e.target.closest('.rcard-btn'); if(!btn) return;
   var card=btn.closest('.rcard');
   var open=card.classList.contains('open');
