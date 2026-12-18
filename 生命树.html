@@ -277,6 +277,34 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
   100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0);opacity:0}
 }
 
+/* 搜索 */
+.search-wrap{display:flex;align-items:center;gap:9px;width:430px;max-width:80vw;height:44px;padding:0 15px;border-radius:14px;background:#fff;border:1px solid rgba(160,192,172,.5);box-shadow:inset 0 1px 2px rgba(120,150,132,.06)}
+.search-wrap svg{width:16px;height:16px;stroke:#8FAE9B;fill:none;stroke-width:1.7;stroke-linecap:round;flex:none}
+#searchInput{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:13px;color:#44584C;letter-spacing:.02em}
+#searchInput::placeholder{color:#B3C2B8}
+.search-clear{border:0;background:transparent;color:#B3C2B8;font-size:15px;cursor:pointer;line-height:1;padding:0 2px}
+.search-clear:hover{color:#7B9084}
+.search-meta{margin:11px 2px 7px;font-size:10.5px;color:var(--ink3);letter-spacing:.03em}
+.search-list{width:470px;max-width:82vw;max-height:54vh;overflow-y:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin}
+.search-list::-webkit-scrollbar{width:5px}
+.search-list::-webkit-scrollbar-thumb{background:rgba(160,192,172,.45);border-radius:99px}
+.sres{display:block;width:100%;text-align:left;border:1px solid rgba(160,192,172,.28);background:rgba(255,255,255,.92);border-radius:12px;padding:9px 12px;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
+.sres:hover{border-color:rgba(140,190,158,.7);box-shadow:0 8px 18px rgba(78,110,92,.1);transform:translateY(-1px)}
+.sres-top{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+.sres-tag{font-size:9.5px;padding:1.5px 7px;border-radius:999px;background:rgba(178,214,186,.42);color:#4B6E58;white-space:nowrap}
+.sres-tag.diary{background:rgba(201,188,232,.38);color:#5D5178}
+.sres-tag.buried{background:rgba(185,154,123,.32);color:#7A5C42}
+.sres-title{font-size:11.5px;color:#41594A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sres-date{margin-left:auto;font-size:10px;color:var(--ink3);white-space:nowrap}
+.sres-body{margin:0;font-size:11px;line-height:1.7;color:#61766A;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sres mark{background:rgba(247,217,139,.62);color:#4B5B3F;border-radius:3px;padding:0 1px}
+.search-empty{padding:28px 0;text-align:center;font-size:11.5px;color:var(--ink3);letter-spacing:.05em;line-height:1.9}
+.hit-flash{animation:flashHit 1.8s ease-out}
+@keyframes flashHit{
+  0%{background:rgba(247,217,139,.6);box-shadow:0 0 0 3px rgba(247,217,139,.38)}
+  100%{background:rgba(255,255,255,.8);box-shadow:none}
+}
+
 /* 备份面板 */
 .data-list{display:flex;flex-direction:column;gap:9px;width:340px;max-width:76vw}
 .data-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:13px;background:rgba(255,255,255,.9);border:1px solid rgba(160,192,172,.28)}
@@ -366,6 +394,9 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
       <div class="pill level"><span id="levelName">幼苗</span></div>
       <div class="pill">生命值 <b id="pointsNum">0</b></div>
       <div class="growth"><i id="growthBar"></i></div>
+      <button class="icon-btn" id="searchBtn" title="找一找记录和日记" aria-label="搜索记录和日记">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>
+      </button>
       <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">
         <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 010 7"/><path d="M19.5 6a8.5 8.5 0 010 12"/></svg>
       </button>
@@ -1944,6 +1975,115 @@ function openDataModal(){
     });
   };
 }
+
+/* ==================== 10.5 · 找一找（记录与日记） ==================== */
+function hl(text,q){
+  var e=esc(text||'');
+  if(!q) return e;
+  var qe=esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  try{ return e.replace(new RegExp(qe,'gi'),function(m){ return '<mark>'+m+'</mark>'; }); }
+  catch(err){ return e; }
+}
+function excerpt(text,q){
+  var s=String(text||'').replace(/\s+/g,' ').trim();
+  if(!q) return s.slice(0,74);
+  var i=s.toLowerCase().indexOf(q.toLowerCase());
+  if(i<0) return s.slice(0,74);
+  var start=Math.max(0,i-20), end=Math.min(s.length,i+q.length+36);
+  return (start>0?'…':'')+s.slice(start,end)+(end<s.length?'…':'');
+}
+function searchAll(q){
+  var lq=q.trim().toLowerCase(), out=[];
+  var has=function(s){ return String(s||'').toLowerCase().indexOf(lq)>=0; };
+  state.records.forEach(function(r){
+    var parts=[r.mood,r.note,r.food,r.sleep,r.body].filter(function(x){return x;});
+    if(!lq||parts.some(has)) out.push({kind:'record',id:r.id,ts:r.ts,title:r.mood||'身心记录',body:parts.join(' · '),state:''});
+  });
+  state.diaries.forEach(function(d){
+    if(!lq||has(d.text)||has(d.mood)) out.push({kind:'diary',id:d.id,ts:d.ts,title:d.mood||'无标签',body:d.text,state:d.state});
+  });
+  out.sort(function(a,b){ return b.ts-a.ts; });
+  return out;
+}
+
+function renderSearch(q){
+  var list=searchAll(q);
+  var buried=list.filter(function(x){return x.kind==='diary'&&x.state==='buried';}).length;
+  var meta=$('#searchMeta');
+  if(meta) meta.textContent=q.trim()
+    ? ('找到 '+list.length+' 条'+(buried?('，其中 '+buried+' 条埋在地下'):''))
+    : ('共 '+list.length+' 条，点一条就跳过去');
+  var box=$('#searchList'); if(!box) return;
+  if(!list.length){
+    box.innerHTML='<div class="search-empty">没有找到。<br>换个词试试，比如「累」「睡」「散步」。</div>';
+    return;
+  }
+  box.innerHTML=list.map(function(it){
+    var tag=it.kind==='record'
+      ? '<span class="sres-tag">记录</span>'
+      : '<span class="sres-tag diary'+(it.state==='buried'?' buried':'')+'">'+(it.state==='buried'?'地下':'日记')+'</span>';
+    return '<button class="sres" type="button" data-kind="'+it.kind+'" data-id="'+esc(it.id)+'">'+
+      '<span class="sres-top">'+tag+'<span class="sres-title">'+hl(it.title,q)+'</span>'+
+      '<span class="sres-date">'+fmtDate(it.ts)+' '+fmtTime(it.ts)+'</span></span>'+
+      '<p class="sres-body">'+hl(excerpt(it.body,q),q)+'</p></button>';
+  }).join('');
+}
+
+var searchTimer=0;
+function openSearch(){
+  openModal(
+    '<div class="modal-head"><div><h3>找一找</h3><p>身心记录和树洞日记都能搜，埋在地下的也算</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>'+
+      '<input id="searchInput" type="text" placeholder="搜心情、身体，或日记里的一句话" autocomplete="off">'+
+      '<button class="search-clear" id="searchClear" type="button" title="清空">×</button></div>'+
+    '<div class="search-meta" id="searchMeta"></div>'+
+    '<div class="search-list" id="searchList"></div>'
+  );
+  renderSearch('');
+  var inp=$('#searchInput');
+  if(inp){
+    inp.addEventListener('input',function(){
+      clearTimeout(searchTimer);
+      var v=inp.value;
+      searchTimer=setTimeout(function(){ renderSearch(v); },110);
+    });
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){ clearTimeout(searchTimer); renderSearch(inp.value); }
+    });
+    setTimeout(function(){ try{ inp.focus(); }catch(e){} },160);
+  }
+  var clr=$('#searchClear');
+  if(clr) clr.addEventListener('click',function(){
+    var i2=$('#searchInput'); if(i2){ i2.value=''; i2.focus(); }
+    renderSearch('');
+  });
+}
+
+function flashRow(sel){
+  var row=$(sel); if(!row) return;
+  try{ row.scrollIntoView({block:'center'}); }catch(e){}
+  row.classList.add('hit-flash');
+  setTimeout(function(){ if(row) row.classList.remove('hit-flash'); },1950);
+}
+function gotoRecord(id){
+  openPanel('record'); renderRecordList();
+  setTimeout(function(){ flashRow('#recordList .ritem[data-id="'+id+'"]'); },250);
+}
+function gotoDiary(id){
+  var d=state.diaries.filter(function(x){return x.id===id;})[0];
+  if(!d) return;
+  diaryTab=(d.state==='buried')?'buried':'ground';
+  openPanel('diary'); renderDiaryList();
+  setTimeout(function(){ flashRow('#diaryList .ditem[data-id="'+id+'"]'); },250);
+}
+
+$('#searchBtn').addEventListener('click',openSearch);
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.sres'); if(!b) return;
+  var kind=b.dataset.kind, id=b.dataset.id;
+  closeModal();
+  setTimeout(function(){ if(kind==='record') gotoRecord(id); else gotoDiary(id); },220);
+});
 
 /* ==================== 11 · 面板与布局 ==================== */
 var panels={record:$('#panelRecord'),deco:$('#panelDeco'),diary:$('#panelDiary')};
