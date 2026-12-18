@@ -1378,10 +1378,6 @@ $('#recordForm').addEventListener('submit',function(e){
   var foodV=fieldValue('food',true), sleepV=fieldValue('sleep',true), bodyV=fieldValue('body',true);
   var rec={id:uid(),ts:Date.now(),mood:moodV.val,note:$('#fNote').value.trim(),
     food:foodV.val,sleep:sleepV.val,body:bodyV.val};
-  ['mood','food','sleep','body'].forEach(function(k){
-    var v=k==='mood'?moodV:(k==='food'?foodV:(k==='sleep'?sleepV:bodyV));
-    if(v.val) absorbOption(k,v.val);
-  });
   state.records.push(rec);
   addPoints(PTS.record,true); save();
   renderCards(); renderRecordList();
@@ -1423,12 +1419,12 @@ function captureBuiltins(){
   });
 }
 
+/* 下拉固定是「内置词 + 其他…」；「其他」里写的话只属于那一条，不攒进下拉、不记忆 */
 function rebuildSelect(key){
   var f=OPT_FIELDS[key], sel=$(f.sel); if(!sel) return;
   var cur=sel.value;
   var html='<option value="">'+f.empty+'</option>';
   (BUILTIN[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
-  (state.opts[key]||[]).forEach(function(v){ html+='<option>'+esc(v)+'</option>'; });
   html+='<option value="'+OTHER+'">'+OTHER_LABEL+'</option>';
   sel.innerHTML=html;
   if(cur&&cur!==''){
@@ -1479,17 +1475,6 @@ function firstMissingOther(){
   var keys=Object.keys(OPT_FIELDS), bad=null;
   keys.forEach(function(k){ if(bad) return; var v=fieldValue(k,true); if(!v.ok) bad=v; });
   return bad;
-}
-/* 「其他」里写下的词顺手记进下拉，下次直接选（不再提供单独的自定义选项面板） */
-function absorbOption(key,val){
-  if(!val) return;
-  var all=(BUILTIN[key]||[]).concat(state.opts[key]||[]);
-  if(all.indexOf(val)>=0) return;
-  if((state.opts[key]||[]).length>=OPT_MAX) return;
-  state.opts[key].push(val);
-  rebuildSelect(key);
-  var f=OPT_FIELDS[key], sel=f?$(f.sel):null;
-  if(sel) sel.value=val;
 }
 
 /* 下拉选到「其他…」时，把自定义输入框放出来 */
@@ -1807,7 +1792,6 @@ $('#diaryForm').addEventListener('submit',function(e){
   var moodV=fieldValue('dmood',true);
   if(!moodV.ok){ fieldValue('dmood'); return; }
   var d={id:uid(),ts:Date.now(),text:text,mood:moodV.val,state:'open'};
-  if(moodV.val) absorbOption('dmood',moodV.val);
   state.diaries.push(d);
   addPoints(PTS.diary,true); save();
   renderDiaryList();
