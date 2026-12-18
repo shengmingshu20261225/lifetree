@@ -92,6 +92,15 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
 .rcard-inner dd{margin:0;color:#52685B}
 .rcard-inner p{margin:6px 0 0;color:#52685B}
 .rcard-time{margin:7px 0 0;font-size:10px;color:var(--ink3);letter-spacing:.04em}
+.rcard-btn{cursor:grab}
+.rcard.dragging{cursor:grabbing;z-index:60}
+.rcard.dragging .rcard-btn{cursor:grabbing;box-shadow:0 16px 30px rgba(78,110,92,.24);transform:translateY(-3px)}
+.rcard.dragging::before,.rcard.moved::before{opacity:.35}
+.rcard-reset{display:none;margin:8px 0 0;border:0;border-radius:8px;padding:4px 10px;background:rgba(160,192,172,.2);color:#5F7C6B;font-size:10px;letter-spacing:.04em;cursor:pointer}
+.rcard-reset:hover{background:rgba(160,192,172,.36)}
+.rcard.moved .rcard-reset{display:inline-block}
+.rcard-hint{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:4px;font-size:9.5px;color:#B6C7BC;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+.rcard:hover .rcard-hint{opacity:1}
 
 /* ================= 装扮 ================= */
 .deco{position:absolute;width:54px;height:54px;transform:translate(-50%,-50%) scale(var(--s,1));cursor:grab;touch-action:none;user-select:none;transition:filter .25s;filter:drop-shadow(0 7px 9px rgba(74,104,86,.16))}
@@ -945,7 +954,8 @@ function detailHTML(r){
   if(r.sleep) rows.push('<dt>睡眠</dt><dd>'+esc(r.sleep)+'</dd>');
   if(r.body) rows.push('<dt>身体</dt><dd>'+esc(r.body)+'</dd>');
   if(r.note) rows.push('<dt>想说的</dt><dd>'+esc(r.note)+'</dd>');
-  return '<dl>'+rows.join('')+'</dl><p class="rcard-time">'+fmtDate(r.ts)+' '+fmtTime(r.ts)+'</p>';
+  return '<dl>'+rows.join('')+'</dl><p class="rcard-time">'+fmtDate(r.ts)+' '+fmtTime(r.ts)+'</p>'+
+    '<button class="rcard-reset" type="button" data-act="reset">放回枝头</button>';
 }
 
 function renderCards(){
@@ -957,11 +967,13 @@ function renderCards(){
     var rep=Math.floor(i/anchors.length);
     var a=anchors[i%anchors.length];
     var el=document.createElement('div');
-    el.className='rcard';
+    el.className='rcard'+(r.cx!=null&&r.cy!=null?' moved':'');
     el.style.setProperty('--r',((i%2?1:-1)*(1.6+i*0.7)).toFixed(2)+'deg');
     el.style.animationDelay=(0.1*i)+'s';
     el.dataset.ax=a.x; el.dataset.ay=(a.y+rep*52); el.dataset.id=r.id;
-    el.innerHTML='<button class="rcard-btn" type="button">'+
+    if(r.cx!=null&&r.cy!=null){ el.dataset.cx=r.cx; el.dataset.cy=r.cy; }
+    el.innerHTML='<span class="rcard-hint">可以拖到别处</span>'+
+      '<button class="rcard-btn" type="button">'+
         '<span class="rcard-mood">'+esc(r.mood||'记录了')+'</span>'+
         '<span class="rcard-date">'+fmtDate(r.ts)+'</span>'+
       '</button>'+
@@ -985,28 +997,103 @@ function refreshAnchors(){
 function placeCards(){
   var s=treeScale(shownG);
   var k=(canvas.clientWidth||1000)/1000;
-  var cw=108/k, ch=50/k;          /* 卡片在画布坐标系里大致占多大 */
-  var boxes=[];
+  var cw=112/k, ch=48/k;          /* 卡片在画布坐标系里大致占多大 */
+  var boxes=[], autos=[];
   $$('.rcard',cardLayer).forEach(function(c){
-    var ax=+c.dataset.ax, ay=+c.dataset.ay;
-    var x=500+(ax-500)*s, y=662-(662-ay)*s;
-    /* 两张卡挨太近时沿着枝往下错开，别叠在一起，也别飘到树外 */
-    for(var tries=0;tries<6;tries++){
-      var clash=false;
-      for(var i=0;i<boxes.length;i++){
-        if(Math.abs(boxes[i].x-x)<cw*0.9 && Math.abs(boxes[i].y-y)<ch*1.05){ clash=true; break; }
-      }
-      if(!clash) break;
-      y+=ch*1.05;
-      if(y>620) break;
+    var cx=c.dataset.cx, cy=c.dataset.cy;
+    if(cx!==undefined && cx!==''){
+      c.style.left=(+cx).toFixed(2)+'%'; c.style.top=(+cy).toFixed(2)+'%';
+      boxes.push({x:+cx/100*1000,y:+cy/100*720});
+      return;
     }
-    boxes.push({x:x,y:y});
-    c.style.left=(x/1000*100).toFixed(2)+'%';
-    c.style.top=(y/720*100).toFixed(2)+'%';
+    autos.push(c);
+  });
+  /* 自动挂的卡片：先挂在枝上，位置被占就往四周找一个空位，不再一路往下排 */
+  var cands=[[0,0],[1,0],[-1,0],[1,0.8],[-1,0.8],[0,0.85],[1,1.6],[-1,1.6],[0,-0.85]];
+  autos.forEach(function(c){
+    var ax=+c.dataset.ax, ay=+c.dataset.ay;
+    var bx=500+(ax-500)*s, by=662-(662-ay)*s;
+    var best=null;
+    for(var i=0;i<cands.length;i++){
+      var x=bx+cands[i][0]*cw*0.88, y=by+cands[i][1]*ch*0.98;
+      if(x<cw*0.6||x>1000-cw*0.6) continue;
+      if(y<34||y>658) continue;
+      var clash=false;
+      for(var j=0;j<boxes.length;j++){
+        if(Math.abs(boxes[j].x-x)<cw*0.88 && Math.abs(boxes[j].y-y)<ch*0.98){ clash=true; break; }
+      }
+      if(!clash){ best={x:x,y:y}; break; }
+    }
+    if(!best){ best={x:Math.max(cw*0.6,Math.min(1000-cw*0.6,bx)),y:Math.min(650,by+58)}; }
+    boxes.push(best);
+    c.style.left=(best.x/1000*100).toFixed(2)+'%';
+    c.style.top=(best.y/720*100).toFixed(2)+'%';
   });
 }
 
+/* ---- 手动拖动卡片：拖过的位置记住，刷新还在 ---- */
+var cardDrag=null, lastCardDrag=0;
+
+cardLayer.addEventListener('pointerdown',function(e){
+  if(e.button) return;
+  var card=e.target.closest('.rcard'); if(!card) return;
+  if(e.target.closest('.rcard-detail')) return;   /* 详情里的按钮不触发拖动 */
+  if(!e.target.closest('.rcard-btn')) return;
+  cardDrag={el:card,sx:e.clientX,sy:e.clientY,rect:canvas.getBoundingClientRect(),moved:false};
+  window.addEventListener('pointermove',onCardMove);
+  window.addEventListener('pointerup',onCardUp);
+  window.addEventListener('pointercancel',onCardUp);
+});
+
+function onCardMove(e){
+  if(!cardDrag) return;
+  var dx=e.clientX-cardDrag.sx, dy=e.clientY-cardDrag.sy;
+  if(!cardDrag.moved){
+    if(Math.sqrt(dx*dx+dy*dy)<4) return;
+    cardDrag.moved=true;
+    cardDrag.el.classList.add('dragging');
+  }
+  var r=cardDrag.rect;
+  var px=Math.max(4,Math.min(96,(e.clientX-r.left)/r.width*100));
+  var py=Math.max(7,Math.min(95,(e.clientY-r.top)/r.height*100));
+  cardDrag.el.style.left=px.toFixed(2)+'%';
+  cardDrag.el.style.top=py.toFixed(2)+'%';
+  cardDrag.px=px; cardDrag.py=py;
+}
+
+function onCardUp(){
+  window.removeEventListener('pointermove',onCardMove);
+  window.removeEventListener('pointerup',onCardUp);
+  window.removeEventListener('pointercancel',onCardUp);
+  if(!cardDrag) return;
+  var d=cardDrag; cardDrag=null;
+  d.el.classList.remove('dragging');
+  if(!d.moved) return;
+  var rec=state.records.filter(function(r){return r.id===d.el.dataset.id;})[0];
+  if(!rec) return;
+  rec.cx=Math.round(d.px*10)/10; rec.cy=Math.round(d.py*10)/10;
+  d.el.dataset.cx=rec.cx; d.el.dataset.cy=rec.cy;
+  d.el.classList.add('moved');
+  save(); Sound.tap();
+  lastCardDrag=Date.now();
+  toast('卡片放好了，位置会一直记着');
+}
+
+function resetCardPos(card){
+  var rec=state.records.filter(function(r){return r.id===card.dataset.id;})[0];
+  if(!rec) return;
+  delete rec.cx; delete rec.cy;
+  delete card.dataset.cx; delete card.dataset.cy;
+  card.classList.remove('moved');
+  save();
+  refreshAnchors(); placeCards();
+  toast('放回枝头了');
+}
+
 cardLayer.addEventListener('click',function(e){
+  if(Date.now()-lastCardDrag<360) return;   /* 刚拖完的那一下不算点击 */
+  var reset=e.target.closest('[data-act="reset"]');
+  if(reset){ resetCardPos(reset.closest('.rcard')); Sound.soft(); return; }
   var btn=e.target.closest('.rcard-btn'); if(!btn) return;
   var card=btn.closest('.rcard');
   var open=card.classList.contains('open');
