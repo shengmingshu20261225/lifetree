@@ -324,6 +324,30 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
   100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0);opacity:0}
 }
 
+/* 解压角：泡泡纸 */
+.bubble-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;width:440px;max-width:82vw}
+.bubble{position:relative;aspect-ratio:1/1;border:0;border-radius:50%;padding:0;background:radial-gradient(circle at 34% 30%,#FFFFFF,#DFEDF8 60%,#C9DFEE);box-shadow:inset 0 -2px 4px rgba(140,175,200,.34),0 2px 5px rgba(78,110,92,.10);cursor:pointer;transition:transform .18s,opacity .3s,box-shadow .2s}
+.bubble:hover{transform:scale(1.08)}
+.bubble.pop{transform:scale(.46);opacity:.5;background:rgba(226,238,246,.5);box-shadow:inset 0 0 0 1.4px rgba(150,182,203,.55);cursor:default;pointer-events:none}
+.game-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px;font-size:11.5px;color:var(--ink3);letter-spacing:.04em}
+.game-bar b{color:#42604F;font-size:14px;font-variant-numeric:tabular-nums}
+
+/* 解压角：跟着呼吸 */
+.breath-stage{position:relative;width:340px;height:320px;max-width:78vw;max-height:46vh;display:grid;place-items:center;border-radius:22px;background:radial-gradient(circle at 50% 46%,#EFF9F2,#E0F0E6 62%,#D6EADF)}
+.breath-ring{position:absolute;width:168px;height:168px;border-radius:50%;border:1px dashed rgba(150,190,170,.55)}
+.breath-ball{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 34%,#EAF7EF,#A9D6BC 68%,#8CC3A4);box-shadow:0 18px 36px rgba(110,160,130,.26);transform:scale(1);will-change:transform}
+.breath-text{margin-top:14px;text-align:center}
+.breath-phase{font-size:14px;letter-spacing:.14em;color:#4E7260}
+.breath-sub{margin-top:6px;font-size:11px;color:var(--ink3);letter-spacing:.05em}
+.breath-sub b{color:#42604F;font-size:13px;font-variant-numeric:tabular-nums}
+
+/* 解压角：接住星星 */
+.catch-stage{position:relative;width:440px;height:320px;max-width:82vw;max-height:48vh;border-radius:20px;background:linear-gradient(180deg,#F4FAF7,#E3F1E8 68%,#D5EADC);overflow:hidden;cursor:crosshair}
+.catch-star{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:0;background:transparent;padding:0;cursor:pointer;line-height:0;filter:drop-shadow(0 2px 4px rgba(180,150,80,.28))}
+.catch-star svg{width:100%;height:100%;display:block}
+.catch-star.caught{animation:catchOut .42s ease-out forwards;pointer-events:none}
+@keyframes catchOut{0%{transform:scale(1);opacity:1}100%{transform:scale(1.9);opacity:0}}
+
 /* 搜索 */
 .search-wrap{display:flex;align-items:center;gap:9px;width:430px;max-width:80vw;height:44px;padding:0 15px;border-radius:14px;background:#fff;border:1px solid rgba(160,192,172,.5);box-shadow:inset 0 1px 2px rgba(120,150,132,.06)}
 .search-wrap svg{width:16px;height:16px;stroke:#8FAE9B;fill:none;stroke-width:1.7;stroke-linecap:round;flex:none}
@@ -662,18 +686,6 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
         <button class="btn primary" type="submit">埋进树洞 <em>+8 生命值</em></button>
       </form>
 
-      <div class="section-title"><span>解压小玩具</span></div>
-      <div class="toy-row">
-        <button class="toy" data-toy="slime">
-          <svg viewBox="0 0 32 32" fill="none"><path d="M16 27c-7 0-11-4.4-11-9.6C5 12 9.9 6 16 6s11 6 11 11.4C27 22.6 23 27 16 27z" fill="#A9D9B6"/><ellipse cx="12.4" cy="15.4" rx="1.5" ry="1.9" fill="#40654F"/><ellipse cx="19.6" cy="15.4" rx="1.5" ry="1.9" fill="#40654F"/><path d="M13.6 20.4c1.6 1.3 3.2 1.3 4.8 0" stroke="#40654F" stroke-width="1.3" stroke-linecap="round"/><ellipse cx="10" cy="11" rx="2" ry="1.3" fill="#FFF" opacity=".65" transform="rotate(-25 10 11)"/></svg>
-          <span>揉一揉史莱姆<i>慢慢拉，会自己弹回去</i></span>
-        </button>
-        <button class="toy" data-toy="keys">
-          <svg viewBox="0 0 32 32" fill="none"><rect x="4" y="9" width="24" height="15" rx="3.4" fill="#EAF3EA" stroke="#9CC3A6" stroke-width="1.4"/><path d="M9 14h2M13.5 14h2M18 14h2M22.5 14h1.5M9 19h2M13.5 19h2M18 19h2M22.5 19h1.5" stroke="#8FB79A" stroke-width="1.6" stroke-linecap="round"/></svg>
-          <span>敲一敲小键盘<i>每个键都有轻响</i></span>
-        </button>
-      </div>
-
       <div class="section-title"><span>我的日记</span><span class="muted" id="diaryCount">0 篇</span></div>
       <div class="tabs">
         <button class="tab active" data-tab="ground">地面的<span id="tabGround">0</span></button>
@@ -683,7 +695,50 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
     </div>
   </aside>
 
-  <!-- ===== 面板四：回收站 ===== -->
+  <!-- ===== 面板四：解压角 ===== -->
+  <aside class="panel" id="panelPlay" aria-hidden="true">
+    <div class="panel-head">
+      <div>
+        <h2>解压角</h2>
+        <p>不记录、不计分，只是放空一会儿</p>
+      </div>
+      <button class="panel-close" data-close="play">×</button>
+    </div>
+    <div class="panel-body">
+      <div class="buried-note">
+        <span>五个小东西，随手玩两下。关掉就什么都不留下，不用负责，也不用写好。</span>
+      </div>
+      <div class="section-title"><span>挑一个</span></div>
+      <div class="toy-row" id="toyRow">
+        <button class="toy" data-toy="slime">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 27c-7 0-11-4.4-11-9.6C5 12 9.9 6 16 6s11 6 11 11.4C27 22.6 23 27 16 27z" fill="#A9D9B6"/><ellipse cx="12.4" cy="15.4" rx="1.5" ry="1.9" fill="#40654F"/><ellipse cx="19.6" cy="15.4" rx="1.5" ry="1.9" fill="#40654F"/><path d="M13.6 20.4c1.6 1.3 3.2 1.3 4.8 0" stroke="#40654F" stroke-width="1.3" stroke-linecap="round"/><ellipse cx="10" cy="11" rx="2" ry="1.3" fill="#FFF" opacity=".65" transform="rotate(-25 10 11)"/></svg>
+          <span>揉一揉史莱姆<i>慢慢拉，会自己弹回去</i></span>
+        </button>
+        <button class="toy" data-toy="keys">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="4" y="9" width="24" height="15" rx="3.4" fill="#EAF3EA" stroke="#9CC3A6" stroke-width="1.4"/><path d="M9 14h2M13.5 14h2M18 14h2M22.5 14h1.5M9 19h2M13.5 19h2M18 19h2M22.5 19h1.5" stroke="#8FB79A" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>敲一敲小键盘<i>每个键都有轻响</i></span>
+        </button>
+        <button class="toy" data-toy="bubbles">
+          <svg viewBox="0 0 32 32" fill="none"><circle cx="11" cy="12" r="5.4" fill="#D8ECF8" stroke="#9EC4DA" stroke-width="1.3"/><circle cx="21.5" cy="10" r="4" fill="#E6F1D6" stroke="#B3CC9B" stroke-width="1.3"/><circle cx="16.5" cy="21" r="6" fill="#E7E1F5" stroke="#B4A9D6" stroke-width="1.3"/><path d="M8.6 10.4l1.6-1.6M19.9 8.6l1.2-1.2M14 19l1.6-1.6" stroke="#FFF" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <span>捏一张泡泡纸<i>一颗一颗按破</i></span>
+        </button>
+        <button class="toy" data-toy="breath">
+          <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="10.5" stroke="#9EC4B0" stroke-width="1.3" opacity=".55"/><circle cx="16" cy="16" r="6.4" fill="#CFE8D8"/><path d="M16 9.6c2.4 1.6 2.4 3.2 0 4.8s-2.4 3.2 0 4.8" stroke="#7FAF92" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <span>跟着呼吸<i>吸 4 秒，呼 6 秒</i></span>
+        </button>
+        <button class="toy" data-toy="catch">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6L6.5 11.4l6.6-.8z" fill="#F7DFA6" stroke="#DFBE72" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 26.5h14" stroke="#A9C5B2" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span>接住星星<i>30 秒，点飘下来的星星</i></span>
+        </button>
+      </div>
+      <div class="section-title"><span>怎么玩</span></div>
+      <div class="buried-note">
+        <span>每个都是独立的小窗，玩完按右上角的 × 或 Esc 关掉，主场景一点都不会乱。音效可以在顶栏开关。</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== 面板五：回收站 ===== -->
   <aside class="panel" id="panelTrash" aria-hidden="true">
     <div class="panel-head">
       <div>
@@ -715,6 +770,10 @@ body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
       <button class="dock-btn" data-panel="diary">
         <svg viewBox="0 0 24 24"><path d="M5 5.5A1.5 1.5 0 016.5 4H18v16H6.5A1.5 1.5 0 015 18.5z"/><path d="M9 8.5h5M9 12h5M9 15.5h3"/></svg>
         <span>律动树洞</span>
+      </button>
+      <button class="dock-btn" data-panel="play">
+        <svg viewBox="0 0 24 24"><path d="M12 3.6l1.9 4.1 4.5.6-3.3 3.1.9 4.5-4-2.3-4 2.3.9-4.5L5.6 8.3l4.5-.6z"/><path d="M6.5 20.5h11"/></svg>
+        <span>解压角</span>
       </button>
       <button class="dock-btn" data-panel="trash">
         <svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9.5 7V5.2A1.2 1.2 0 0110.7 4h2.6a1.2 1.2 0 011.2 1.2V7"/><path d="M6.5 7l1 12.1a1 1 0 001 1h7a1 1 0 001-1L18 7"/><path d="M10 11v5M14 11v5"/></svg>
@@ -1924,7 +1983,12 @@ $('#burrow').addEventListener('click',function(){
 
 $$('.toy').forEach(function(b){
   b.addEventListener('click',function(){
-    if(b.dataset.toy==='slime') openSlime(); else openKeys();
+    var t=b.dataset.toy;
+    if(t==='slime') openSlime();
+    else if(t==='keys') openKeys();
+    else if(t==='bubbles') openBubbles();
+    else if(t==='breath') openBreath();
+    else if(t==='catch') openCatch();
   });
 });
 
@@ -2256,6 +2320,142 @@ function openKeys(){
   });
 }
 
+/* ==================== 9.1 · 解压角的小游戏 ==================== */
+function openBubbles(){
+  var cols=10, rows=6, total=cols*rows;
+  var cells='';
+  for(var i=0;i<total;i++) cells+='<button class="bubble" type="button" aria-label="一颗泡泡"></button>';
+  openModal(
+    '<div class="modal-head"><div><h3>捏一张泡泡纸</h3><p>一颗一颗按破，按完自动换新的一张</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="bubble-grid" id="bubbles">'+cells+'</div>'+
+    '<div class="game-bar"><span>还剩 <b id="bubbleLeft">'+total+'</b> 颗</span><span>换过 <b id="bubbleSheet">1</b> 张</span></div>'+
+    '<p class="slime-tip">不用按顺序，慢慢来</p>'
+  );
+  var box=$('#bubbles'), leftEl=$('#bubbleLeft'), sheetEl=$('#bubbleSheet');
+  var left=total, sheets=1;
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('.bubble');
+    if(!b||b.classList.contains('pop')) return;
+    b.classList.add('pop');
+    left--;
+    leftEl.textContent=left;
+    Sound.tone(520+Math.random()*280,{dur:0.16,gain:0.05,type:'triangle'});
+    if(left===0){
+      sheets++;
+      sheetEl.textContent=sheets;
+      setTimeout(function(){
+        $$('.bubble',box).forEach(function(x){ x.classList.remove('pop'); });
+        left=total; leftEl.textContent=left;
+        Sound.soft();
+        toast('换了一张新的泡泡纸');
+      },460);
+    }
+  });
+}
+
+function openBreath(){
+  openModal(
+    '<div class="modal-head"><div><h3>跟着呼吸</h3><p>圆变大就吸气，变小就呼气，不用用力</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="breath-stage"><div class="breath-ring"></div><div class="breath-ball" id="breathBall"></div></div>'+
+    '<div class="breath-text"><div class="breath-phase" id="breathPhase">吸气</div>'+
+      '<div class="breath-sub">已经跟着走了 <b id="breathCycle">0</b> 轮</div></div>'+
+    '<div class="game-bar"><span>一轮 12 秒：吸 4 · 停 2 · 呼 6</span><span>随时可以关掉</span></div>'
+  );
+  var ball=$('#breathBall'), phase=$('#breathPhase'), cyc=$('#breathCycle');
+  var steps=[{t:'吸气',ms:4000,f:392},{t:'停一下',ms:2000,f:330},{t:'呼气',ms:6000,f:294}];
+  var MIN=1, MAX=1.45;
+  var i=0, rounds=0, t0=performance.now(), raf=0, shown=-1;
+  function ease(x){ return x<0.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2; }
+  function frame(now){
+    var s=steps[i];
+    var p=Math.min(1,(now-t0)/s.ms);
+    var sc;
+    if(i===0) sc=MIN+(MAX-MIN)*ease(p);
+    else if(i===1) sc=MAX;
+    else sc=MAX-(MAX-MIN)*ease(p);
+    ball.style.transform='scale('+sc.toFixed(3)+')';
+    if(shown!==i){
+      shown=i;
+      phase.textContent=s.t;
+      Sound.tone(s.f,{dur:Math.min(1.6,s.ms/1000*0.6),gain:0.03,type:'sine'});
+    }
+    if(p>=1){
+      i=(i+1)%3;
+      t0=now;
+      if(i===0){ rounds++; cyc.textContent=rounds; }
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+  modalCleanup=function(){ cancelAnimationFrame(raf); };
+}
+
+function openCatch(){
+  openModal(
+    '<div class="modal-head"><div><h3>接住星星</h3><p>30 秒内点掉飘下来的星星，漏掉也没关系</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="catch-stage" id="catchStage"></div>'+
+    '<div class="game-bar"><span>接住 <b id="catchScore">0</b> 颗</span><span>还剩 <b id="catchTime">30</b> 秒</span></div>'+
+    '<div class="modal-foot"><button class="btn ghost tiny" id="catchAgain" type="button">再来一局</button></div>'
+  );
+  var stage=$('#catchStage'), scoreEl=$('#catchScore'), timeEl=$('#catchTime');
+  var STAR='<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6L6.5 11.4l6.6-.8z" fill="#F7DFA6" stroke="#DFBE72" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  var score=0, secs=30, over=false, spawner=0, ticker=0;
+
+  function addStar(){
+    if(over) return;
+    var b=document.createElement('button');
+    b.type='button'; b.className='catch-star';
+    b.setAttribute('aria-label','星星');
+    b.innerHTML=STAR;
+    b.style.left=(12+Math.random()*76)+'%';
+    b.style.top='-30px';
+    stage.appendChild(b);
+    var H=stage.clientHeight, dur=1600+Math.random()*1100, t0=0;
+    function fall(t){
+      if(over||!b.isConnected) return;
+      if(!t0) t0=t;
+      var p=(t-t0)/dur;
+      if(p>=1){ b.remove(); return; }
+      b.style.top=(-30+(H+46)*p).toFixed(1)+'px';
+      requestAnimationFrame(fall);
+    }
+    requestAnimationFrame(fall);
+  }
+
+  stage.addEventListener('click',function(e){
+    var s=e.target.closest('.catch-star');
+    if(!s||over||s.classList.contains('caught')) return;
+    s.classList.add('caught');
+    score++; scoreEl.textContent=score;
+    Sound.tone(620+Math.random()*220,{dur:0.2,gain:0.05,type:'sine'});
+    setTimeout(function(){ s.remove(); },430);
+  });
+
+  spawner=setInterval(addStar,640);
+  ticker=setInterval(function(){
+    if(over) return;
+    secs--; timeEl.textContent=secs>0?secs:0;
+    if(secs<=0) endGame();
+  },1000);
+
+  function endGame(){
+    if(over) return;
+    over=true;
+    clearInterval(spawner); clearInterval(ticker);
+    $$('.catch-star',stage).forEach(function(s){ s.remove(); });
+    setPanelText('这一轮接住 '+score+' 颗');
+    toast('30 秒到了，接住 '+score+' 颗星星');
+  }
+  function setPanelText(t){
+    var bar=modalCard.querySelector('.game-bar');
+    if(bar) bar.firstChild.innerHTML=t;
+  }
+  var again=$('#catchAgain');
+  if(again) again.onclick=function(){ closeModal(); setTimeout(openCatch,240); };
+
+  modalCleanup=function(){ over=true; clearInterval(spawner); clearInterval(ticker); };
+}
+
 /* ==================== 10 · 备份与恢复 ==================== */
 $('#dataBtn').addEventListener('click',openDataModal);
 
@@ -2426,7 +2626,7 @@ document.addEventListener('click',function(e){
 });
 
 /* ==================== 11 · 面板与布局 ==================== */
-var panels={record:$('#panelRecord'),deco:$('#panelDeco'),diary:$('#panelDiary'),trash:$('#panelTrash')};
+var panels={record:$('#panelRecord'),deco:$('#panelDeco'),diary:$('#panelDiary'),play:$('#panelPlay'),trash:$('#panelTrash')};
 var activePanel=null;
 
 function openPanel(name){
