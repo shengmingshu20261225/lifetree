@@ -17,7 +17,7 @@
 html,body{height:100%}
 html{overflow:hidden}   /* 抽屉收在屏幕外也不许把整页推偏 */
 body{
-  margin:0;overflow:hidden;color:var(--ink);background:#E8F3E9;
+  margin:0;overflow:hidden;color:var(--ink);background:#C9DBCF;
   font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
   -webkit-font-smoothing:antialiased;letter-spacing:.01em;
 }
@@ -445,24 +445,40 @@ body.ready .canvas{opacity:1;transform:none}
   <div class="scene" aria-hidden="true">
     <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
       <defs>
-        <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+        <clipPath id="orbClip"><circle cx="800" cy="470" r="762"/></clipPath>
+        <filter id="rimSoft" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="7"/>
+        </filter>
+        <linearGradient id="skyG" gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="960">
           <stop offset="0" stop-color="#F4FAF3"/>
           <stop offset=".42" stop-color="#E7F3E5"/>
           <stop offset=".70" stop-color="#D6EBD5"/>
           <stop offset="1" stop-color="#A6D0AE"/>
         </linearGradient>
-        <linearGradient id="skyRise" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="skyRise" gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="960">
           <stop offset="0" stop-color="#FBEFE0"/>
           <stop offset=".36" stop-color="#F7DCC6"/>
           <stop offset=".68" stop-color="#EBD3BC"/>
           <stop offset="1" stop-color="#B9CFA9"/>
         </linearGradient>
-        <linearGradient id="skySet" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="skySet" gradientUnits="userSpaceOnUse" x1="0" y1="-60" x2="0" y2="960">
           <stop offset="0" stop-color="#F0DFEA"/>
           <stop offset=".34" stop-color="#F3CECB"/>
           <stop offset=".66" stop-color="#DDBFC6"/>
           <stop offset="1" stop-color="#A9BFA6"/>
         </linearGradient>
+        <!-- 球面：中间透亮、四周向内收拢的青绿阴影 -->
+        <radialGradient id="orbG" cx="50%" cy="46%" r="64%">
+          <stop offset="0" stop-color="#FFFFFF" stop-opacity=".30"/>
+          <stop offset=".44" stop-color="#FFFFFF" stop-opacity="0"/>
+          <stop offset=".72" stop-color="#6F9C86" stop-opacity=".20"/>
+          <stop offset=".90" stop-color="#4A7460" stop-opacity=".40"/>
+          <stop offset="1" stop-color="#3C6350" stop-opacity=".56"/>
+        </radialGradient>
+        <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#FFFFFF" stop-opacity=".34"/>
+          <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
         <radialGradient id="sunG">
           <stop offset="0" stop-color="#FDF4DA" stop-opacity=".92"/>
           <stop offset="1" stop-color="#FDF4DA" stop-opacity="0"/>
@@ -484,7 +500,10 @@ body.ready .canvas{opacity:1;transform:none}
           <stop offset="1" stop-color="#E7C4CE" stop-opacity=".52"/>
         </linearGradient>
       </defs>
-      <rect id="skyRect" width="1600" height="900" fill="url(#skyG)"/>
+      <rect id="voidRect" x="-320" y="-320" width="2240" height="1560" fill="#C9DBCF"/>
+      <g id="orbGroup" clip-path="url(#orbClip)">
+      <rect id="skyRect" x="-320" y="-320" width="2240" height="1560" fill="url(#skyG)"/>
+      <ellipse cx="800" cy="150" rx="760" ry="300" fill="url(#orbGlow)" opacity=".30"/>
       <g id="sunGroup">
         <circle id="sunHalo" cx="1300" cy="130" r="250" fill="url(#sunG)"/>
         <circle id="sunDisc" cx="1300" cy="132" r="44" fill="#FDF6E4" opacity=".92"/>
@@ -509,9 +528,9 @@ body.ready .canvas{opacity:1;transform:none}
         <g transform="translate(392 236)"><g class="bird b5"><path class="wing" d="M0 0c5-7 10-7 15 0"/><path class="wing" d="M26 0c5-7 10-7 15 0"/></g></g>
       </g>
 
-      <path d="M0 686 Q 260 598 560 664 T 1120 636 T 1600 688 L1600 900 L0 900Z" fill="#C8E4C7" opacity=".8" class="hill far"/>
+      <path d="M-320 700 Q 800 420 1920 700 L1920 1560 L-320 1560Z" fill="#C8E4C7" opacity=".8" class="hill far"/>
       <!-- 远处的树影，让地平线不空 -->
-      <g opacity=".62" class="treeline">
+      <g opacity=".62" class="treeline" transform="translate(0 -30)">
         <g fill="#BFD9C0">
           <rect x="118" y="650" width="5" height="34" rx="2" fill="#C6C7A8"/>
           <ellipse cx="120" cy="644" rx="26" ry="22"/>
@@ -527,15 +546,21 @@ body.ready .canvas{opacity:1;transform:none}
           <ellipse cx="1510" cy="650" rx="21" ry="17"/>
         </g>
       </g>
-      <path d="M0 742 Q 320 656 700 726 T 1600 716 L1600 900 L0 900Z" fill="#B0D7B6" opacity=".92" class="hill mid"/>
-      <path d="M0 800 Q 400 742 820 792 T 1600 786 L1600 900 L0 900Z" fill="#9ACBA5" class="hill near"/>
-      <g fill="#8FC49B" opacity=".55" class="grass-tips">
+      <path d="M-320 850 Q 800 560 1920 850 L1920 1560 L-320 1560Z" fill="#B0D7B6" opacity=".92" class="hill mid"/>
+      <path d="M-320 1000 Q 800 720 1920 1000 L1920 1560 L-320 1560Z" fill="#9ACBA5" class="hill near"/>
+      <g fill="#8FC49B" opacity=".55" class="grass-tips" transform="translate(0 60)">
         <path d="M180 806c6-14 14-22 20-26-6 8-9 18-10 26z"/>
         <path d="M196 806c-4-14-12-21-18-25 6 8 10 17 11 25z"/>
         <path d="M1330 812c6-14 14-22 20-26-6 8-9 18-10 26z"/>
         <path d="M1346 812c-4-14-12-21-18-25 6 8 10 17 11 25z"/>
       </g>
-      <rect id="sceneTint" width="1600" height="900" fill="#F6C89C" opacity="0"/>
+      <rect id="orbShade" x="-320" y="-320" width="2240" height="1560" fill="url(#orbG)"/>
+      <rect id="sceneTint" x="-320" y="-320" width="2240" height="1560" fill="#F6C89C" opacity="0"/>
+      </g>
+      <!-- 球缘：内侧一道细边，外侧一圈柔光，像一颗悬浮的小星球 -->
+      <circle cx="800" cy="470" r="762" fill="none" stroke="#A6C6B4" stroke-width="2" opacity=".30"/>
+      <circle cx="800" cy="470" r="768" fill="none" stroke="#FFFFFF" stroke-width="12" opacity=".26" filter="url(#rimSoft)"/>
+      <circle cx="806" cy="474" r="794" fill="none" stroke="#6E9581" stroke-width="38" opacity=".16" filter="url(#rimSoft)"/>
     </svg>
     <div class="motes" id="motes"></div>
   </div>
@@ -970,13 +995,13 @@ var Sound={
 var SCENES={
   day:{name:'白昼',sky:'url(#skyG)',cloud:'url(#cloudWhite)',halo:'url(#sunG)',bird:'#9DB6AC',
     disc:'#FDF6E4',sun:{x:1300,y:132,r:44},tint:'#F6C89C',tintOp:0,
-    hill:{far:'#C8E4C7',mid:'#B0D7B6',near:'#9ACBA5',tips:'#8FC49B'}},
+    void:'#C9DBCF',hill:{far:'#C8E4C7',mid:'#B0D7B6',near:'#9ACBA5',tips:'#8FC49B'}},
   sunrise:{name:'日出',sky:'url(#skyRise)',cloud:'url(#cloudWarm)',halo:'url(#sunWarm)',bird:'#B39A8A',
     disc:'#FFE9C2',sun:{x:262,y:322,r:56},tint:'#F7C08F',tintOp:.14,
-    hill:{far:'#D2DFC2',mid:'#B9D3A9',near:'#A4C79C',tips:'#97BE8E'}},
+    void:'#DCCFBB',hill:{far:'#D2DFC2',mid:'#B9D3A9',near:'#A4C79C',tips:'#97BE8E'}},
   sunset:{name:'日落',sky:'url(#skySet)',cloud:'url(#cloudDusk)',halo:'url(#sunWarm)',bird:'#A98E9A',
     disc:'#FFD7C0',sun:{x:1236,y:428,r:64},tint:'#D9A6B9',tintOp:.18,
-    hill:{far:'#C7CFBF',mid:'#AFBFA7',near:'#9BB098',tips:'#8FA690'}}
+    void:'#C3B4BD',hill:{far:'#C7CFBF',mid:'#AFBFA7',near:'#9BB098',tips:'#8FA690'}}
 };
 var SCENE_ORDER=['day','sunrise','sunset'];
 function curScene(){ return SCENES[state.scene]?state.scene:'day'; }
@@ -1000,6 +1025,7 @@ function applyScene(name){
     h.setAttribute('fill',s.hill[cls]);
   });
   var tips=document.querySelector('.grass-tips'); if(tips) tips.setAttribute('fill',s.hill.tips);
+  var vd=$('#voidRect'); if(vd&&s.void) vd.setAttribute('fill',s.void);
   var tint=$('#sceneTint');
   if(tint){ tint.setAttribute('fill',s.tint); tint.style.opacity=s.tintOp; }
   var btn=$('#sceneBtn');
