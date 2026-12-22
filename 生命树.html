@@ -92,14 +92,14 @@ input,select,textarea{font-family:inherit;color:inherit}
 .icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn.off{opacity:.42}
 
-/* ================= 舞台 ================= */
-.stage{position:relative;flex:1;min-height:0}
-.canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translateY(16px);opacity:0;transition:opacity 1.4s ease,transform 1.5s cubic-bezier(.19,.86,.24,1)}
-body.ready .canvas{opacity:1;transform:translate(-50%,-50%)}
-#treeSvg{width:100%;height:100%;display:block;overflow:visible}
+/* ================= 舞台（画布铺满整屏，不留画框） ================= */
+.stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.canvas{position:absolute;left:0;top:0;opacity:0;transform:translateY(14px);transition:opacity 1.4s ease,transform 1.5s cubic-bezier(.19,.86,.24,1)}
+body.ready .canvas{opacity:1;transform:none}
+#treeSvg{position:absolute;left:0;top:0;display:block;overflow:visible}
 .overlay{position:absolute;inset:0;pointer-events:none}
 .overlay>*{pointer-events:auto}
-#decoLayer,#cardLayer{position:absolute;inset:0}
+#decoLayer,#cardLayer{position:absolute;left:0;top:0;width:1000px;height:720px;transform-origin:0 0}
 #decoLayer{z-index:3}
 #cardLayer{z-index:4}
 #cardLayer{pointer-events:none}
@@ -1343,7 +1343,7 @@ function refreshAnchors(){
 
 function placeCards(){
   var s=treeScale(shownG);
-  var k=(canvas.clientWidth||1000)/1000;
+  var k=treeBox().k;
   var cw=112/k, ch=48/k;          /* 卡片在画布坐标系里大致占多大 */
   var boxes=[], autos=[];
   $$('.rcard',cardLayer).forEach(function(c){
@@ -1386,7 +1386,7 @@ cardLayer.addEventListener('pointerdown',function(e){
   var card=e.target.closest('.rcard'); if(!card) return;
   if(e.target.closest('.rcard-detail')) return;   /* 详情里的按钮不触发拖动 */
   if(!e.target.closest('.rcard-btn')) return;
-  cardDrag={el:card,sx:e.clientX,sy:e.clientY,rect:canvas.getBoundingClientRect(),moved:false};
+  cardDrag={el:card,sx:e.clientX,sy:e.clientY,moved:false};
   window.addEventListener('pointermove',onCardMove);
   window.addEventListener('pointerup',onCardUp);
   window.addEventListener('pointercancel',onCardUp);
@@ -1400,9 +1400,9 @@ function onCardMove(e){
     cardDrag.moved=true;
     cardDrag.el.classList.add('dragging');
   }
-  var r=cardDrag.rect;
-  var px=Math.max(4,Math.min(96,(e.clientX-r.left)/r.width*100));
-  var py=Math.max(7,Math.min(95,(e.clientY-r.top)/r.height*100));
+  var p=pxToTree(e.clientX,e.clientY), bd=treeBounds();
+  var px=Math.max(bd.x0+2,Math.min(bd.x1-2,p.x));
+  var py=Math.max(bd.y0+2,Math.min(bd.y1-2,p.y));
   cardDrag.el.style.left=px.toFixed(2)+'%';
   cardDrag.el.style.top=py.toFixed(2)+'%';
   cardDrag.px=px; cardDrag.py=py;
@@ -1701,7 +1701,7 @@ function renderDecoLayer(){
     el.style.width=def.size+'px'; el.style.height=def.size+'px';
     el.style.setProperty('--s',d.s||1);
     el.style.setProperty('--rot',(d.r||0)+'deg');
-    el.style.zIndex=String(Math.round((d.y||50)*10));
+    el.style.zIndex=String(200+Math.round((d.y||50)*10));
     el.innerHTML=def.svg;
     decoLayer.appendChild(el);
   });
@@ -1713,9 +1713,10 @@ function placeTools(){
   if(!d){ decoTools.hidden=true; decoRotEl.hidden=true; return; }
   var def=decoById(d.type)||{size:54};
   var off=Math.max(30,(def.size*(d.s||1))/2+26);
+  var p=treePctToCanvas(d.x,d.y);
   decoTools.hidden=false;
-  decoTools.style.left=d.x+'%';
-  decoTools.style.top=d.y+'%';
+  decoTools.style.left=p.x+'%';
+  decoTools.style.top=p.y+'%';
   decoTools.style.transform='translate(-50%,-50%) translateY('+off.toFixed(0)+'px)';
   placeRot(d);
 }
@@ -1726,9 +1727,10 @@ function placeRot(d){
   var def=decoById(d.type)||{size:54};
   var R=Math.max(24,(def.size*(d.s||1))/2+17);
   var rad=(d.r||0)*Math.PI/180;
+  var p=treePctToCanvas(d.x,d.y);
   decoRotEl.hidden=false;
-  decoRotEl.style.left=d.x+'%';
-  decoRotEl.style.top=d.y+'%';
+  decoRotEl.style.left=p.x+'%';
+  decoRotEl.style.top=p.y+'%';
   decoRotEl.style.transform='translate(-50%,-50%) translate('+(Math.sin(rad)*R).toFixed(1)+'px,'+(-Math.cos(rad)*R).toFixed(1)+'px)';
 }
 
@@ -1802,12 +1804,11 @@ decoLayer.addEventListener('pointerdown',function(e){
   var rect=canvas.getBoundingClientRect();
   el.classList.add('dragging');
   function move(ev){
-    var x=(ev.clientX-rect.left)/rect.width*100;
-    var y=(ev.clientY-rect.top)/rect.height*100;
-    item.x=Math.max(3,Math.min(97,Math.round(x*10)/10));
-    item.y=Math.max(5,Math.min(96,Math.round(y*10)/10));
+    var p=pxToTree(ev.clientX,ev.clientY), bd=treeBounds();
+    item.x=Math.max(bd.x0+1.5,Math.min(bd.x1-1.5,Math.round(p.x*10)/10));
+    item.y=Math.max(bd.y0+2,Math.min(bd.y1-2,Math.round(p.y*10)/10));
     el.style.left=item.x+'%'; el.style.top=item.y+'%';
-    el.style.zIndex=String(Math.round(item.y*10));
+    el.style.zIndex=String(200+Math.round(item.y*10));
     placeTools();
   }
   function up(){
@@ -1866,7 +1867,8 @@ decoRotEl.addEventListener('pointerdown',function(e){
   e.preventDefault(); e.stopPropagation();
   decoRotEl.classList.add('dragging');
   var rect=canvas.getBoundingClientRect();
-  var cx=rect.left+d.x/100*rect.width, cy=rect.top+d.y/100*rect.height;
+  var c=treePctToCanvas(d.x,d.y);
+  var cx=rect.left+c.x/100*rect.width, cy=rect.top+c.y/100*rect.height;
   function move(ev){
     var deg=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;
     setDecoRot(d,deg);
@@ -2650,15 +2652,37 @@ $$('.dock-btn').forEach(function(b){
 });
 $$('[data-close]').forEach(function(b){ b.addEventListener('click',function(){ closePanels(); }); });
 
+/* 画布铺满整个舞台；树按 1000:720 等比缩放在中间，四周的草和天都算画布 */
+function treeBox(){
+  var cw=canvas.clientWidth||1000, ch=canvas.clientHeight||720;
+  var k=Math.min(cw/1000,ch/720);
+  return {k:k,w:1000*k,h:720*k,ox:(cw-1000*k)/2,oy:(ch-720*k)/2,cw:cw,ch:ch};
+}
+/* 屏幕坐标 → 树坐标系里的百分比（可以小于 0 或大于 100，代表跑到树的画框外） */
+function pxToTree(clientX,clientY){
+  var r=canvas.getBoundingClientRect(), b=treeBox();
+  return {x:((clientX-r.left-b.ox)/b.k)/10, y:((clientY-r.top-b.oy)/b.k)/7.2};
+}
+/* 树坐标系的百分比 → 画布（overlay）里的百分比 */
+function treePctToCanvas(xPct,yPct){
+  var b=treeBox();
+  return {x:(b.ox+xPct/100*1000*b.k)/b.cw*100, y:(b.oy+yPct/100*720*b.k)/b.ch*100};
+}
+/* 画布四边在树坐标系里的百分比范围，摆设可以一直放到屏幕边上 */
+function treeBounds(){
+  var b=treeBox();
+  return {x0:(-b.ox)/b.k/10, x1:(b.cw-b.ox)/b.k/10, y0:(-b.oy)/b.k/7.2, y1:(b.ch-b.oy)/b.k/7.2};
+}
+
 function fitCanvas(){
-  var W=stage.clientWidth, H=stage.clientHeight;
-  var padX=W>980?56:20, padY=22;
-  var aw=Math.max(200,W-padX*2), ah=Math.max(200,H-padY*2);
-  var w=Math.min(aw,ah*1000/720);
-  var h=w*720/1000;
-  if(h>ah){ h=ah; w=h*1000/720; }
-  canvas.style.width=Math.round(w)+'px';
-  canvas.style.height=Math.round(h)+'px';
+  var W=Math.max(200,stage.clientWidth), H=Math.max(200,stage.clientHeight);
+  canvas.style.width=W+'px';
+  canvas.style.height=H+'px';
+  var b=treeBox();
+  treeSvg.style.left=b.ox+'px'; treeSvg.style.top=b.oy+'px';
+  treeSvg.style.width=b.w+'px'; treeSvg.style.height=b.h+'px';
+  var tf='translate('+b.ox+'px,'+b.oy+'px) scale('+b.k+')';
+  decoLayer.style.transform=tf; cardLayer.style.transform=tf;
 }
 
 /* ==================== 12 · 通用交互 ==================== */
