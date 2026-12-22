@@ -341,12 +341,48 @@ body.ready .canvas{opacity:1;transform:none}
 .breath-sub{margin-top:6px;font-size:11px;color:var(--ink3);letter-spacing:.05em}
 .breath-sub b{color:#42604F;font-size:13px;font-variant-numeric:tabular-nums}
 
-/* 解压角：接住星星 */
-.catch-stage{position:relative;width:440px;height:320px;max-width:82vw;max-height:48vh;border-radius:20px;background:linear-gradient(180deg,#F4FAF7,#E3F1E8 68%,#D5EADC);overflow:hidden;cursor:crosshair}
-.catch-star{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:0;background:transparent;padding:0;cursor:pointer;line-height:0;filter:drop-shadow(0 2px 4px rgba(180,150,80,.28))}
-.catch-star svg{width:100%;height:100%;display:block}
-.catch-star.caught{animation:catchOut .42s ease-out forwards;pointer-events:none}
-@keyframes catchOut{0%{transform:scale(1);opacity:1}100%{transform:scale(1.9);opacity:0}}
+/* 解压角：迷你数独（4×4） */
+.sudoku-wrap{display:flex;flex-direction:column;align-items:center}
+.sudoku{display:grid;grid-template-columns:repeat(4,1fr);width:280px;max-width:62vw;border-radius:14px;overflow:hidden;border:1.5px solid rgba(130,170,148,.6);background:#fff;box-shadow:0 10px 24px rgba(78,110,92,.10)}
+.sx-cell{aspect-ratio:1/1;display:grid;place-items:center;border:0;border-right:1px solid rgba(163,196,176,.42);border-bottom:1px solid rgba(163,196,176,.42);background:rgba(255,255,255,.96);font-size:19px;font-weight:600;color:#3F5B4B;cursor:pointer;transition:background .18s,color .18s;font-variant-numeric:tabular-nums}
+.sx-cell:nth-child(4n){border-right:0}
+.sx-cell:nth-child(n+13){border-bottom:0}
+.sx-cell:nth-child(4n+2){border-right:1.6px solid rgba(120,162,140,.72)}
+.sx-cell:nth-child(n+5):nth-child(-n+8){border-bottom:1.6px solid rgba(120,162,140,.72)}
+.sx-cell.given{background:rgba(232,242,236,.92);color:#5C7C69;cursor:default}
+.sx-cell.sel{background:rgba(199,230,212,.9)}
+.sx-cell.bad{color:#C1706A;background:rgba(250,231,228,.95)}
+.sx-cell.ok{color:#3F8C61}
+.sudoku-pad{display:flex;gap:7px;margin-top:12px}
+.sx-key{width:40px;height:36px;border-radius:11px;border:1px solid rgba(160,192,172,.42);background:rgba(255,255,255,.94);color:#43604F;font-size:15px;font-weight:600;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.sx-key:hover{transform:translateY(-2px);box-shadow:0 8px 16px rgba(78,110,92,.12)}
+.sx-key.erase{width:auto;padding:0 13px;font-size:11.5px;font-weight:400;letter-spacing:.06em;color:#6D8577}
+.sx-tip{margin-top:10px;font-size:11.5px;color:var(--ink3);letter-spacing:.05em;min-height:15px}
+.sx-tip b{color:#3F8C61}
+
+/* 解压角：敲木鱼 */
+.woodfish-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.woodfish{position:relative;width:190px;height:190px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;transition:transform .12s ease}
+.woodfish:active{transform:scale(.965)}
+.woodfish svg{width:100%;height:100%;display:block;filter:drop-shadow(0 12px 22px rgba(110,140,120,.18))}
+.woodfish.hit svg{animation:woodHit .34s ease}
+@keyframes woodHit{0%{transform:scale(1)}30%{transform:scale(.945)}70%{transform:scale(1.02)}100%{transform:scale(1)}}
+.woodfish-float{position:absolute;left:50%;top:42px;transform:translateX(-50%);font-size:12px;letter-spacing:.12em;color:#8AA894;pointer-events:none;animation:wfUp 1s ease-out forwards}
+@keyframes wfUp{0%{opacity:0;transform:translate(-50%,6px) scale(.9)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px) scale(1.05)}}
+.woodfish-count{font-size:11.5px;color:var(--ink3);letter-spacing:.06em}
+.woodfish-count b{color:#42604F;font-size:17px;font-variant-numeric:tabular-nums}
+.woodfish-tip{font-size:11px;color:#93A79A;letter-spacing:.06em;min-height:14px}
+
+/* 解压角：贪吃蛇 */
+.snake-wrap{display:flex;flex-direction:column;align-items:center}
+#snakeCanvas{width:330px;height:330px;max-width:70vw;max-height:44vh;display:block;border-radius:16px;background:linear-gradient(180deg,#F3FAF6,#E2F1E8);box-shadow:inset 0 0 0 1px rgba(150,185,165,.5)}
+.snake-pad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,36px);gap:6px;margin-top:11px;justify-content:center}
+.snake-key{border-radius:11px;border:1px solid rgba(160,192,172,.42);background:rgba(255,255,255,.94);color:#43604F;font-size:13px;cursor:pointer;line-height:1;transition:transform .16s,box-shadow .2s}
+.snake-key:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(78,110,92,.12)}
+.snake-key[data-dir="up"]{grid-column:2;grid-row:1}
+.snake-key[data-dir="left"]{grid-column:1;grid-row:2}
+.snake-key[data-dir="down"]{grid-column:2;grid-row:2}
+.snake-key[data-dir="right"]{grid-column:3;grid-row:2}
 
 /* 搜索 */
 .search-wrap{display:flex;align-items:center;gap:9px;width:430px;max-width:80vw;height:44px;padding:0 15px;border-radius:14px;background:#fff;border:1px solid rgba(160,192,172,.5);box-shadow:inset 0 1px 2px rgba(120,150,132,.06)}
@@ -706,7 +742,7 @@ body.ready .canvas{opacity:1;transform:none}
     </div>
     <div class="panel-body">
       <div class="buried-note">
-        <span>五个小东西，随手玩两下。关掉就什么都不留下，不用负责，也不用写好。</span>
+        <span>七个小东西，随手玩两下。关掉就什么都不留下，不用负责，也不用写好。</span>
       </div>
       <div class="section-title"><span>挑一个</span></div>
       <div class="toy-row" id="toyRow">
@@ -726,9 +762,17 @@ body.ready .canvas{opacity:1;transform:none}
           <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="10.5" stroke="#9EC4B0" stroke-width="1.3" opacity=".55"/><circle cx="16" cy="16" r="6.4" fill="#CFE8D8"/><path d="M16 9.6c2.4 1.6 2.4 3.2 0 4.8s-2.4 3.2 0 4.8" stroke="#7FAF92" stroke-width="1.2" stroke-linecap="round"/></svg>
           <span>跟着呼吸<i>吸 4 秒，呼 6 秒</i></span>
         </button>
-        <button class="toy" data-toy="catch">
-          <svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6L6.5 11.4l6.6-.8z" fill="#F7DFA6" stroke="#DFBE72" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 26.5h14" stroke="#A9C5B2" stroke-width="1.4" stroke-linecap="round"/></svg>
-          <span>接住星星<i>30 秒，点飘下来的星星</i></span>
+        <button class="toy" data-toy="sudoku">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="5" y="5" width="22" height="22" rx="3" fill="#F4FAF6" stroke="#9CC3A6" stroke-width="1.4"/><path d="M12.4 5v22M19.6 5v22M5 12.4h22M5 19.6h22" stroke="#B7D3C1" stroke-width="1"/><path d="M7.6 9.4h2.4M14.8 16.6h2.4M21.6 23.4h2.4" stroke="#7FAF92" stroke-width="1.5" stroke-linecap="round"/><circle cx="22" cy="9.6" r="1.5" fill="#8CC3A4"/><circle cx="9.4" cy="22.4" r="1.5" fill="#8CC3A4"/></svg>
+          <span>填一局数独<i>4×4 慢慢想</i></span>
+        </button>
+        <button class="toy" data-toy="woodfish">
+          <svg viewBox="0 0 32 32" fill="none"><path d="M15.6 8.6c5.2 0 9.2 3.2 9.2 7.6s-4 7.6-9.2 7.6c-5.2 0-9.2-3.2-9.2-7.6s4-7.6 9.2-7.6z" fill="#E4C79B" stroke="#C4A273" stroke-width="1.3"/><path d="M6.6 13.4c1.6-.8 3.2-.6 4.2.6-1.2 1-2.8 1.1-4.2.3z" fill="#C9A87C"/><circle cx="13.4" cy="15.2" r="1" fill="#8B6E4C"/><path d="M17.6 11.6v9.6" stroke="#B08F65" stroke-width="1.2" stroke-linecap="round"/><path d="M23.4 6.6l5 4.6-5.6 3.2z" fill="#CBB392" stroke="#AE936E" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 26h15" stroke="#A9C5B2" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span>敲敲木鱼<i>一下就一声</i></span>
+        </button>
+        <button class="toy" data-toy="snake">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="4.5" y="4.5" width="23" height="23" rx="5" fill="#F2FAF5" stroke="#9CC3A6" stroke-width="1.3"/><path d="M9 22.5h5.5c2.4 0 3.6-1.4 3.6-3.4s-1.2-3.4-3.6-3.4H12c-1.6 0-2.6-1-2.6-2.4S10.4 11 12 11h6.5" stroke="#7FB894" stroke-width="1.9" stroke-linecap="round"/><circle cx="19.4" cy="10.8" r="2.2" fill="#8CC3A4"/><circle cx="20" cy="10.2" r=".7" fill="#FFF"/><circle cx="23.5" cy="21.5" r="2" fill="#F3CE86"/></svg>
+          <span>玩一局贪吃蛇<i>方向键或下面按钮</i></span>
         </button>
       </div>
       <div class="section-title"><span>怎么玩</span></div>
@@ -1990,7 +2034,9 @@ $$('.toy').forEach(function(b){
     else if(t==='keys') openKeys();
     else if(t==='bubbles') openBubbles();
     else if(t==='breath') openBreath();
-    else if(t==='catch') openCatch();
+    else if(t==='sudoku') openSudoku();
+    else if(t==='woodfish') openWoodfish();
+    else if(t==='snake') openSnake();
   });
 });
 
@@ -2392,70 +2438,288 @@ function openBreath(){
   modalCleanup=function(){ cancelAnimationFrame(raf); };
 }
 
-function openCatch(){
-  openModal(
-    '<div class="modal-head"><div><h3>接住星星</h3><p>30 秒内点掉飘下来的星星，漏掉也没关系</p></div><button class="modal-close" data-x>×</button></div>'+
-    '<div class="catch-stage" id="catchStage"></div>'+
-    '<div class="game-bar"><span>接住 <b id="catchScore">0</b> 颗</span><span>还剩 <b id="catchTime">30</b> 秒</span></div>'+
-    '<div class="modal-foot"><button class="btn ghost tiny" id="catchAgain" type="button">再来一局</button></div>'
-  );
-  var stage=$('#catchStage'), scoreEl=$('#catchScore'), timeEl=$('#catchTime');
-  var STAR='<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6L6.5 11.4l6.6-.8z" fill="#F7DFA6" stroke="#DFBE72" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-  var score=0, secs=30, over=false, spawner=0, ticker=0;
+/* ---- 迷你数独：4×4，点格子再点数字，填满且全对就算完成 ---- */
+function sudokuSolution(){
+  var base=[1,2,3,4,3,4,1,2,2,3,4,1,4,1,2,3];
+  /* 随机换数字 1-4 的对应关系 + 随机换行/列，仍是合法终局 */
+  var map=[1,2,3,4];
+  for(var i=3;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=map[i]; map[i]=map[j]; map[j]=t; }
+  var rows=[0,1,2,3], cols=[0,1,2,3];
+  var band=Math.random()<0.5?[1,0]:[0,1], stk=Math.random()<0.5?[1,0]:[0,1];
+  rows=[band[0]*2,band[0]*2+1,band[1]*2,band[1]*2+1];
+  cols=[stk[0]*2,stk[0]*2+1,stk[1]*2,stk[1]*2+1];
+  if(Math.random()<0.5){ rows=[rows[2],rows[3],rows[0],rows[1]]; }
+  if(Math.random()<0.5){ cols=[cols[2],cols[3],cols[0],cols[1]]; }
+  var out=[];
+  for(var r=0;r<4;r++){ for(var c=0;c<4;c++){ out.push(map[base[rows[r]*4+cols[c]]-1]); } }
+  return out;
+}
 
-  function addStar(){
-    if(over) return;
-    var b=document.createElement('button');
-    b.type='button'; b.className='catch-star';
-    b.setAttribute('aria-label','星星');
-    b.innerHTML=STAR;
-    b.style.left=(12+Math.random()*76)+'%';
-    b.style.top='-30px';
-    stage.appendChild(b);
-    var H=stage.clientHeight, dur=1600+Math.random()*1100, t0=0;
-    function fall(t){
-      if(over||!b.isConnected) return;
-      if(!t0) t0=t;
-      var p=(t-t0)/dur;
-      if(p>=1){ b.remove(); return; }
-      b.style.top=(-30+(H+46)*p).toFixed(1)+'px';
-      requestAnimationFrame(fall);
-    }
-    requestAnimationFrame(fall);
+function openSudoku(){
+  var sol=sudokuSolution();
+  var holes=[];
+  while(holes.length<7){
+    var p=Math.floor(Math.random()*16);
+    if(holes.indexOf(p)<0) holes.push(p);
+  }
+  var given=sol.map(function(){ return true; });
+  holes.forEach(function(p){ given[p]=false; });
+  var user=sol.map(function(v,i){ return given[i]?v:0; });
+  var sel=-1;
+  var cells='';
+  for(var i=0;i<16;i++){
+    cells+='<button type="button" class="sx-cell'+(given[i]?' given':'')+'" data-i="'+i+'"'+(given[i]?' aria-readonly="true"':' aria-label="第'+(i+1)+'格"')+'>'+(given[i]?sol[i]:'')+'</button>';
+  }
+  var keys='';
+  for(var n=1;n<=4;n++){ keys+='<button type="button" class="sx-key" data-n="'+n+'">'+n+'</button>'; }
+  openModal(
+    '<div class="modal-head"><div><h3>迷你数独</h3><p>每行、每列、每个小方格里 1-4 各出现一次</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="sudoku-wrap">'+
+      '<div class="sudoku" id="sudoku">'+cells+'</div>'+
+      '<div class="sudoku-pad" id="sudokuPad">'+keys+'<button type="button" class="sx-key erase" id="sxErase">擦掉</button></div>'+
+      '<div class="sx-tip" id="sxTip">点一个空格，再点下面的数字</div>'+
+    '</div>'+
+    '<div class="game-bar"><span>已填 <b id="sxFilled">0</b> / '+holes.length+'</span><span id="sxState">未完成</span></div>'+
+    '<div class="modal-foot"><button class="btn ghost tiny" id="sxAgain" type="button">换一题</button></div>'
+  );
+  var grid=$('#sudoku'), tip=$('#sxTip'), filledEl=$('#sxFilled'), stateEl=$('#sxState');
+
+  function draw(){
+    $$('.sx-cell',grid).forEach(function(b){
+      var i=+b.dataset.i;
+      b.classList.toggle('sel', i===sel);
+      if(given[i]) return;
+      b.textContent = user[i] ? user[i] : '';
+      b.classList.toggle('bad', !!user[i] && user[i]!==sol[i]);
+      b.classList.toggle('ok', !!user[i] && user[i]===sol[i]);
+    });
+    var done=0;
+    user.forEach(function(v,i){ if(!given[i] && v && v===sol[i]) done++; });
+    filledEl.textContent=done;
+    var all=user.every(function(v,i){ return v===sol[i]; });
+    stateEl.textContent = all ? '全部填对' : '未完成';
+    return all;
   }
 
-  stage.addEventListener('click',function(e){
-    var s=e.target.closest('.catch-star');
-    if(!s||over||s.classList.contains('caught')) return;
-    s.classList.add('caught');
-    score++; scoreEl.textContent=score;
-    Sound.tone(620+Math.random()*220,{dur:0.2,gain:0.05,type:'sine'});
-    setTimeout(function(){ s.remove(); },430);
+  grid.addEventListener('click',function(e){
+    var b=e.target.closest('.sx-cell'); if(!b) return;
+    var i=+b.dataset.i;
+    if(given[i]){ sel=-1; draw(); return; }
+    sel=(sel===i?-1:i);
+    draw();
+    Sound.soft();
   });
 
-  spawner=setInterval(addStar,640);
-  ticker=setInterval(function(){
-    if(over) return;
-    secs--; timeEl.textContent=secs>0?secs:0;
-    if(secs<=0) endGame();
-  },1000);
+  $('#sudokuPad').addEventListener('click',function(e){
+    var k=e.target.closest('.sx-key'); if(!k) return;
+    if(sel<0 || given[sel]){ tip.textContent='先点一个空格，再点数字'; return; }
+    var i=sel;
+    if(k.id==='sxErase'){
+      user[i]=0;
+      tip.textContent='擦掉了，再挑一个数字';
+      Sound.tap();
+      draw();
+      return;
+    }
+    var n=+k.dataset.n;
+    user[i]=n;
+    if(n===sol[i]){
+      tip.textContent='对了，接着来';
+      Sound.tone(660+Math.random()*80,{dur:0.22,gain:0.05,type:'sine'});
+    }else{
+      tip.textContent='这个不太对，换一个试试';
+      Sound.tone(300,{dur:0.24,gain:0.045,type:'triangle'});
+    }
+    if(draw()){
+      tip.innerHTML='填完了，<b>全部正确</b>。可以换一题再来';
+      Sound.chime();
+      toast('这局数独填完啦');
+    }
+  });
 
-  function endGame(){
+  var again=$('#sxAgain');
+  if(again) again.onclick=function(){ closeModal(); setTimeout(openSudoku,240); };
+  draw();
+}
+
+/* ---- 敲木鱼：点一下一声，飘一句「功德 +1」 ---- */
+function openWoodfish(){
+  openModal(
+    '<div class="modal-head"><div><h3>敲敲木鱼</h3><p>不用许愿，敲一下就算一下</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="woodfish-wrap">'+
+      '<button type="button" class="woodfish" id="woodfishBtn" aria-label="敲木鱼">'+
+        '<svg viewBox="0 0 200 200" fill="none">'+
+          '<ellipse cx="96" cy="170" rx="64" ry="9" fill="#CFE2D6" opacity=".5"/>'+
+          '<path d="M148 98l32-18-5 26 7 24-34-16z" fill="#DCC098" stroke="#C2A277" stroke-width="2.2" stroke-linejoin="round"/>'+
+          '<path d="M96 40c34 0 58 23 58 52s-24 52-58 52-58-23-58-52 24-52 58-52z" fill="url(#wfG)" stroke="#C2A277" stroke-width="2.4"/>'+
+          '<path d="M70 46c4-11 12-11 16 0M102 44c4-11 12-11 16 0" stroke="#C2A277" stroke-width="2" stroke-linecap="round"/>'+
+          '<path d="M38 92c14 9 27 9 41 0" stroke="#B08F65" stroke-width="3" stroke-linecap="round"/>'+
+          '<path d="M62 68c18-8 38-8 56 0M58 114c20 9 44 9 64 0" stroke="#D3BB96" stroke-width="2.4" stroke-linecap="round"/>'+
+          '<circle cx="76" cy="86" r="4.8" fill="#8B6E4C"/>'+
+          '<circle cx="77.8" cy="84.2" r="1.6" fill="#FFF" opacity=".85"/>'+
+          '<path d="M108 118c8 3 16 3 24 0" stroke="#C9AF88" stroke-width="2.2" stroke-linecap="round"/>'+
+          '<rect x="122" y="24" width="44" height="8.5" rx="4.2" transform="rotate(26 122 24)" fill="#E7D2B0" stroke="#C2A277" stroke-width="1.8"/>'+
+          '<circle cx="166" cy="46" r="9.5" fill="#EFDCBC" stroke="#C2A277" stroke-width="1.8"/>'+
+          '<defs><linearGradient id="wfG" x1="60" y1="40" x2="150" y2="164" gradientUnits="userSpaceOnUse"><stop stop-color="#F0DDBE"/><stop offset="1" stop-color="#DCC098"/></linearGradient></defs>'+
+        '</svg>'+
+      '</button>'+
+      '<div class="woodfish-count">已经敲了 <b id="woodfishCount">0</b> 下</div>'+
+      '<div class="woodfish-tip" id="woodfishTip">轻轻点就好，不用急</div>'+
+    '</div>'+
+    '<div class="game-bar"><span>没有目标，敲到不想敲为止</span><span>关掉即归零</span></div>'
+  );
+  var btn=$('#woodfishBtn'), countEl=$('#woodfishCount'), tipEl=$('#woodfishTip');
+  var count=0;
+  var tips=['轻轻点就好，不用急','咚，一声，就一声','敲得稳，心也稳','再敲一下也没关系','这一声，送给现在的你'];
+  btn.addEventListener('click',function(){
+    count++;
+    countEl.textContent=count;
+    btn.classList.remove('hit');
+    void btn.offsetWidth;
+    btn.classList.add('hit');
+    var f=document.createElement('span');
+    f.className='woodfish-float';
+    f.textContent='功德 +1';
+    f.style.left=(34+Math.random()*32)+'%';
+    btn.appendChild(f);
+    setTimeout(function(){ f.remove(); },1000);
+    Sound.tone(210+Math.random()*30,{dur:0.5,gain:0.075,type:'sine'});
+    Sound.tone(420,{dur:0.22,gain:0.03,type:'sine',delay:0.01});
+    if(count%5===0) tipEl.textContent=tips[(count/5)%tips.length];
+    else if(count===1) tipEl.textContent='咚';
+  });
+}
+
+/* ---- 贪吃蛇：16×16 格子，方向键或屏幕按钮 ---- */
+function openSnake(){
+  openModal(
+    '<div class="modal-head"><div><h3>贪吃蛇</h3><p>方向键或下面的按钮都能转，撞墙就结束</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="snake-wrap">'+
+      '<canvas id="snakeCanvas" width="320" height="320" aria-label="贪吃蛇"></canvas>'+
+      '<div class="snake-pad" id="snakePad">'+
+        '<button type="button" class="snake-key" data-dir="up">↑</button>'+
+        '<button type="button" class="snake-key" data-dir="left">←</button>'+
+        '<button type="button" class="snake-key" data-dir="down">↓</button>'+
+        '<button type="button" class="snake-key" data-dir="right">→</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="game-bar"><span>吃了 <b id="snakeScore">0</b> 颗</span><span id="snakeState">在走</span></div>'+
+    '<div class="modal-foot"><button class="btn ghost tiny" id="snakeAgain" type="button">重新开始</button></div>'
+  );
+  var cv=$('#snakeCanvas'), ctx=cv.getContext('2d');
+  var scoreEl=$('#snakeScore'), stateEl=$('#snakeState');
+  var N=16, cell=cv.width/N;
+  var snake=[{x:7,y:8},{x:6,y:8},{x:5,y:8}];
+  var dir={x:1,y:0}, nextDir={x:1,y:0};
+  var food=pickFood(), score=0, over=false, timer=0;
+
+  function pickFood(){
+    var p, guard=0;
+    do{
+      p={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)};
+      guard++;
+    }while(guard<400 && snake.some(function(s){ return s.x===p.x&&s.y===p.y; }));
+    return p;
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='rgba(206,232,215,.62)';
+    for(var i=0;i<N;i++){ for(var j=0;j<N;j++){ if((i+j)%2===0) ctx.fillRect(i*cell,j*cell,cell,cell); } }
+    ctx.fillStyle='#F0C579';
+    ctx.beginPath();
+    ctx.arc(food.x*cell+cell/2,food.y*cell+cell/2,cell*0.31,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#F7E4B6';
+    ctx.beginPath();
+    ctx.arc(food.x*cell+cell/2-2,food.y*cell+cell/2-3,cell*0.1,0,Math.PI*2);
+    ctx.fill();
+    /* 相邻两节之间补一条粗线，蛇身看起来是连着的 */
+    ctx.strokeStyle='#8CC3A4';
+    ctx.lineWidth=cell*0.68;
+    ctx.lineCap='round';
+    for(var s2=snake.length-1;s2>0;s2--){
+      ctx.beginPath();
+      ctx.moveTo(snake[s2].x*cell+cell/2,snake[s2].y*cell+cell/2);
+      ctx.lineTo(snake[s2-1].x*cell+cell/2,snake[s2-1].y*cell+cell/2);
+      ctx.stroke();
+    }
+    snake.forEach(function(s,idx){
+      var r=cell*0.44;
+      ctx.fillStyle = idx===0 ? '#5E9E78' : '#8CC3A4';
+      roundRect(s.x*cell+cell/2-r,s.y*cell+cell/2-r,r*2,r*2,r*0.9);
+      ctx.fill();
+    });
+    var h=snake[0];
+    ctx.fillStyle='#FFF';
+    var ex=dir.x*cell*0.13, ey=dir.y*cell*0.13;
+    var px=-dir.y*cell*0.15, py=dir.x*cell*0.15;
+    ctx.beginPath(); ctx.arc(h.x*cell+cell*0.5+ex+px,h.y*cell+cell*0.5+ey+py,cell*0.085,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(h.x*cell+cell*0.5+ex-px,h.y*cell+cell*0.5+ey-py,cell*0.085,0,Math.PI*2); ctx.fill();
+  }
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  function step(){
     if(over) return;
+    if(nextDir.x!==-dir.x || nextDir.y!==-dir.y) dir=nextDir;
+    var head={x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+    if(head.x<0||head.y<0||head.x>=N||head.y>=N||snake.some(function(s){return s.x===head.x&&s.y===head.y;})){
+      over=true;
+      clearInterval(timer);
+      stateEl.textContent='撞到了，这局结束';
+      Sound.tone(196,{dur:0.5,gain:0.06,type:'triangle'});
+      toast('这局吃了 '+score+' 颗');
+      draw();
+      return;
+    }
+    snake.unshift(head);
+    if(head.x===food.x && head.y===food.y){
+      score++; scoreEl.textContent=score;
+      food=pickFood();
+      Sound.tone(520+score*12,{dur:0.2,gain:0.05,type:'sine'});
+    }else{
+      snake.pop();
+    }
+    draw();
+  }
+
+  function turn(d){
+    if(over) return;
+    var map={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+    var nd=map[d]; if(!nd) return;
+    if(nd.x===-dir.x && nd.y===-dir.y) return;
+    nextDir=nd;
+  }
+
+  $('#snakePad').addEventListener('click',function(e){
+    var b=e.target.closest('[data-dir]'); if(!b) return;
+    turn(b.dataset.dir);
+  });
+  function onKey(e){
+    var k=e.key;
+    var m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+    if(m[k]){ e.preventDefault(); turn(m[k]); }
+  }
+  window.addEventListener('keydown',onKey);
+
+  var again=$('#snakeAgain');
+  if(again) again.onclick=function(){ closeModal(); setTimeout(openSnake,240); };
+
+  draw();
+  timer=setInterval(step,150);
+  modalCleanup=function(){
     over=true;
-    clearInterval(spawner); clearInterval(ticker);
-    $$('.catch-star',stage).forEach(function(s){ s.remove(); });
-    setPanelText('这一轮接住 '+score+' 颗');
-    toast('30 秒到了，接住 '+score+' 颗星星');
-  }
-  function setPanelText(t){
-    var bar=modalCard.querySelector('.game-bar');
-    if(bar) bar.firstChild.innerHTML=t;
-  }
-  var again=$('#catchAgain');
-  if(again) again.onclick=function(){ closeModal(); setTimeout(openCatch,240); };
-
-  modalCleanup=function(){ over=true; clearInterval(spawner); clearInterval(ticker); };
+    clearInterval(timer);
+    window.removeEventListener('keydown',onKey);
+  };
 }
 
 /* ==================== 10 · 备份与恢复 ==================== */
