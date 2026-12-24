@@ -176,8 +176,19 @@ body.ready .canvas{opacity:1;transform:none}
 .burrow{position:absolute;left:50%;bottom:1.6%;z-index:5;transform:translateX(-50%);width:46px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:end center;padding:0;opacity:.72;transition:opacity .3s,transform .3s}
 .burrow:hover{opacity:1;transform:translateX(-50%) translateY(-2px)}
 .burrow svg{width:42px;height:46px}
-.burrow-count{position:absolute;right:-2px;bottom:14px;min-width:17px;height:17px;border-radius:999px;background:rgba(126,170,138,.95);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 5px;box-shadow:0 3px 8px rgba(80,110,90,.24)}
+.burrow-count{position:absolute;right:-3px;bottom:12px;width:22px;height:22px;border-radius:999px;background:rgba(126,170,138,.95);display:grid;place-items:center;box-shadow:0 3px 8px rgba(80,110,90,.24)}
 .burrow-count[hidden]{display:none}
+.burrow-count svg{width:14px;height:14px;display:block}
+
+/* 落叶 / 栗子：用图形代替数字 */
+.pile{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;justify-content:flex-end;max-width:150px;vertical-align:middle}
+.pile-ico{display:block;width:13px;height:13px}
+.pile-ico svg{width:100%;height:100%;display:block}
+.pile-more{font-size:11px;color:#B6C7BC;letter-spacing:0;line-height:1}
+.tab-pile{display:inline-flex;flex-wrap:wrap;gap:1px;align-items:center;justify-content:center;max-width:82px;margin-left:5px;vertical-align:middle}
+.tab-pile .pile-ico{width:11px;height:11px}
+.dico{flex:none;width:15px;height:15px;display:block}
+.dico svg{width:100%;height:100%;display:block}
 
 /* ================= 面板 ================= */
 .panel{position:absolute;top:64px;right:8px;bottom:8px;width:392px;max-width:calc(100% - 16px);display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:rgba(252,254,250,.94);border:1px solid rgba(255,255,255,.9);box-shadow:var(--shadow);backdrop-filter:blur(16px);transform:translateX(calc(100% + 28px));transition:transform .55s cubic-bezier(.35,.05,.15,1);z-index:7}
@@ -659,7 +670,7 @@ body.ready .canvas{opacity:1;transform:none}
             <circle cx="34" cy="14" r="2" fill="#C8E4A8" opacity=".9"/>
             <circle cx="40" cy="24" r="1.4" fill="#C8E4A8" opacity=".7"/>
           </svg>
-          <span class="burrow-count" id="burrowCount" hidden>0</span>
+          <span class="burrow-count" id="burrowCount" hidden></span>
         </button>
       </div>
     </div>
@@ -769,10 +780,10 @@ body.ready .canvas{opacity:1;transform:none}
         <button class="btn primary" type="submit">埋进树洞 <em>+8 生命值</em></button>
       </form>
 
-      <div class="section-title"><span>我的日记</span><span class="muted" id="diaryCount">0 篇</span></div>
+      <div class="section-title"><span>我的日记</span><span class="muted pile" id="diaryCount"></span></div>
       <div class="tabs">
-        <button class="tab active" data-tab="ground">地面的<span id="tabGround">0</span></button>
-        <button class="tab" data-tab="buried">地下的<span id="tabBuried">0</span></button>
+        <button class="tab active" data-tab="ground" title="在地面的日记，像落叶一样摊着">地面的<span class="tab-pile" id="tabGround"></span></button>
+        <button class="tab" data-tab="buried" title="埋进地下的日记，像栗子一样藏着">地下的<span class="tab-pile" id="tabBuried"></span></button>
       </div>
       <div class="list" id="diaryList"></div>
     </div>
@@ -2152,13 +2163,25 @@ decoLayer.addEventListener('pointerdown',function(e){
 /* ==================== 8 · 模块三：树洞 ==================== */
 var diaryTab='ground';
 
+/* 一片落叶 = 一篇摊在地面的日记；一颗栗子 = 一篇埋进地下的日记 */
+var ICO_LEAF='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 2.2C7.8 2.2 3 5.2 3 10c0 1.2.4 2.3 1.1 3.1.5-3.3 2.6-5.7 6.1-7-2.9 1.9-4.6 4-5.1 7.1.8.4 1.7.6 2.5.6 4.5 0 6-4.7 6-11.6z" fill="#A9CCA9"/><path d="M4.2 13.4c1.3-2.9 3.1-4.7 5.6-6" stroke="#8CB88E" stroke-width="1" stroke-linecap="round" fill="none"/></svg>';
+var ICO_CHESTNUT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5c.7 0 1.1 1 1.1 1.8H6.9C6.9 2.5 7.3 1.5 8 1.5z" fill="#A8845A"/><ellipse cx="8" cy="9.2" rx="5.2" ry="4.9" fill="#C29A67"/><ellipse cx="8" cy="8.8" rx="3.5" ry="3.2" fill="#DCBB8C"/><path d="M6.6 8.2c.5-.5 1.2-.5 1.7 0" stroke="#B99873" stroke-width=".9" stroke-linecap="round" fill="none"/></svg>';
+
+function pileHTML(n,kind,max){
+  if(!n) return '';
+  var m=Math.max(0,Math.min(n,max)), svg=kind==='buried'?ICO_CHESTNUT:ICO_LEAF, s='';
+  for(var i=0;i<m;i++) s+='<span class="pile-ico">'+svg+'</span>';
+  if(n>max) s+='<span class="pile-more">…</span>';
+  return s;
+}
+
 function renderDiaryList(){
   var all=state.diaries.slice().sort(function(a,b){return b.ts-a.ts;});
   var buried=all.filter(function(d){return d.state==='buried';});
   var ground=all.filter(function(d){return d.state!=='buried';});
-  $('#diaryCount').textContent=all.length+' 篇';
-  $('#tabGround').textContent=ground.length;
-  $('#tabBuried').textContent=buried.length;
+  $('#diaryCount').innerHTML=pileHTML(ground.length,'ground',10)+pileHTML(buried.length,'buried',10);
+  $('#tabGround').innerHTML=pileHTML(ground.length,'ground',8);
+  $('#tabBuried').innerHTML=pileHTML(buried.length,'buried',8);
   $$('.tab').forEach(function(t){ t.classList.toggle('active',t.dataset.tab===diaryTab); });
   updateBurrow();
   var box=$('#diaryList');
@@ -2175,7 +2198,9 @@ function renderDiaryList(){
       ? '<button data-act="dig">挖出来</button><button data-act="del">删除</button>'
       : '<button data-act="fold">'+(folded?'展开':'折叠')+'</button><button data-act="bury">埋进地下</button><button data-act="del">删除</button>';
     return '<div class="ditem'+(folded?' folded':'')+'" data-id="'+d.id+'">'+
-      '<div class="ditem-top"><span class="dtag">'+esc(d.mood||'无标签')+'</span>'+
+      '<div class="ditem-top"><span class="dico" title="'+(diaryTab==='buried'?'埋在地下的':'摊在地面的')+'">'+
+        (diaryTab==='buried'?ICO_CHESTNUT:ICO_LEAF)+'</span>'+
+      '<span class="dtag">'+esc(d.mood||'无标签')+'</span>'+
       '<span class="ddate">'+fmtDate(d.ts)+' '+fmtTime(d.ts)+'</span></div>'+
       '<p class="dtext">'+esc(d.text)+'</p>'+
       '<div class="dacts">'+acts+'</div></div>';
@@ -2185,7 +2210,9 @@ function renderDiaryList(){
 function updateBurrow(){
   var n=state.diaries.filter(function(d){return d.state==='buried';}).length;
   var badge=$('#burrowCount');
-  if(n){ badge.hidden=false; badge.textContent=n; } else { badge.hidden=true; }
+  if(!badge) return;
+  if(n){ badge.hidden=false; badge.innerHTML=ICO_CHESTNUT; badge.title='地下藏着日记'; }
+  else { badge.hidden=true; badge.innerHTML=''; badge.removeAttribute('title'); }
 }
 
 $('#diaryForm').addEventListener('submit',function(e){
