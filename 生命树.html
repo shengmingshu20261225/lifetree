@@ -1243,21 +1243,30 @@ function buildTree(){
   /* 叶子的位置不只在枝梢，沿外层枝条铺开，树冠才不会像几根光杆 */
   BRANCHES.forEach(function(b){
     if(b.depth<2) return;
-    var spots=[0.42,0.72,0.95];
-    var per=b.depth===2?3:(b.depth===3?2:2);
+    var spots=[0.30,0.52,0.74,0.94];
+    var per=b.depth===2?4:(b.depth===3?3:2);
     spots.forEach(function(t){
       var q=quadPoint(b,t);
       var ang=Math.atan2(q.ty,q.tx);
       for(var k=0;k<per;k++){
-        leaf(q.x+(rnd()-0.5)*22, q.y+(rnd()-0.5)*18, ang+(rnd()-0.5)*1.5,
-             0.82+rnd()*0.85, b.base+0.05+rnd()*0.13);
+        leaf(q.x+(rnd()-0.5)*24, q.y+(rnd()-0.5)*19, ang+(rnd()-0.5)*1.5,
+             0.80+rnd()*0.82, b.base+0.02+rnd()*0.16);
       }
     });
   });
   TIPS.forEach(function(tp){
-    for(var k=0;k<4;k++){
-      leaf(tp.x+(rnd()-0.5)*24, tp.y+(rnd()-0.5)*18, tp.ang+(rnd()-0.5)*1.6,
-           0.9+rnd()*0.7, 0.55+rnd()*0.37);
+    for(var k=0;k<5;k++){
+      leaf(tp.x+(rnd()-0.5)*26, tp.y+(rnd()-0.5)*20, tp.ang+(rnd()-0.5)*1.7,
+           0.9+rnd()*0.7, 0.58+rnd()*0.28);
+    }
+  });
+  /* 大树才铺的一圈外叶：分数越过 121 之后，树冠一圈圈往外撑开 */
+  TIPS.forEach(function(tp){
+    var dx=tp.x-500, dy=tp.y-306, dl=Math.sqrt(dx*dx+dy*dy)||1;
+    for(var k=0;k<3;k++){
+      var off=13+rnd()*13;
+      leaf(tp.x+dx/dl*off+(rnd()-0.5)*28, tp.y+dy/dl*off+(rnd()-0.5)*22,
+           tp.ang+(rnd()-0.5)*1.9, 0.92+rnd()*0.72, 0.74+rnd()*0.26);
     }
   });
 
