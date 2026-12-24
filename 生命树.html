@@ -198,7 +198,9 @@ body.ready .canvas{opacity:1;transform:none}
   animation:leafSway 5.6s ease-in-out infinite}
 .gleaf svg{width:100%;height:100%;display:block}
 .gleaf:hover{transform:translate(-50%,-50%) rotate(var(--gr,0deg)) scale(1.16);filter:drop-shadow(0 6px 12px rgba(150,125,45,.32))}
-.gleaf.picked{animation:none}
+.gleaf.picked{animation:none;cursor:grabbing;z-index:6;filter:drop-shadow(0 8px 16px rgba(150,125,45,.38))}
+.gleaf.picked,.gleaf.moved{animation:none}
+.gleaf.moved{filter:drop-shadow(0 5px 9px rgba(150,125,45,.28))}
 @keyframes leafSway{0%,100%{margin-top:0}50%{margin-top:-3px}}
 .leaf-paper{padding:2px 2px 0}
 .leaf-paper .dtag{display:inline-block;margin-bottom:8px}
@@ -2235,10 +2237,13 @@ function renderLeafLayer(){
   leafLayer.innerHTML=ground.map(function(d,i){
     var s=GLEAF_SPOTS[i%GLEAF_SPOTS.length];
     var lap=Math.floor(i/GLEAF_SPOTS.length);
-    var x=s[0]+lap*2.6, y=s[1]-lap*2.2;
+    /* 拖过的叶子按记住的位置摆，没拖过的沿着一圈点位摊开 */
+    var x=(typeof d.lx==='number')?d.lx:s[0]+lap*2.6;
+    var y=(typeof d.ly==='number')?d.ly:s[1]-lap*2.2;
     var rot=GLEAF_ROT[i%GLEAF_ROT.length]+lap*9;
-    return '<button class="gleaf" data-id="'+d.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--gr:'+rot+'deg" '+
-      'title="'+esc(fmtDate(d.ts))+' · 点开看看">'+ICO_FALLLEAF+'</button>';
+    return '<button class="gleaf'+(typeof d.lx==='number'?' moved':'')+'" data-id="'+d.id+'" '+
+      'style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--gr:'+rot+'deg" '+
+      'title="'+esc(fmtDate(d.ts))+' · 拖着能挪地方，点开看看">'+ICO_FALLLEAF+'</button>';
   }).join('');
 }
 
@@ -2264,9 +2269,47 @@ function openGroundDiary(id){
   if(by) by.onclick=function(){ closeModal(); buryDiary(d); };
 }
 
+/* 落叶可以拖着换地方：拖动超过 5px 才算挪动，松手才落库，挪过之后不会误触打开 */
+var leafDrag=null, lastLeafDrag=0;
+function clampLeafToCanvas(t){
+  var b=treeBounds();
+  return {x:Math.max(b.x0+1,Math.min(b.x1-1,t.x)), y:Math.max(b.y0+1,Math.min(b.y1-1,t.y))};
+}
 if(leafLayer){
+  leafLayer.addEventListener('pointerdown',function(e){
+    if(e.button!==undefined && e.button!==0) return;
+    var b=e.target.closest('.gleaf'); if(!b) return;
+    var d=state.diaries.filter(function(x){return x.id===b.dataset.id;})[0]; if(!d) return;
+    e.preventDefault();
+    leafDrag={id:d.id,el:b,x0:e.clientX,y0:e.clientY,moved:false,pos:null};
+    b.classList.add('picked');
+  });
+  window.addEventListener('pointermove',function(e){
+    if(!leafDrag) return;
+    var dx=e.clientX-leafDrag.x0, dy=e.clientY-leafDrag.y0;
+    if(!leafDrag.moved && Math.sqrt(dx*dx+dy*dy)<5) return;
+    leafDrag.moved=true;
+    var p=clampLeafToCanvas(pxToTree(e.clientX,e.clientY));
+    leafDrag.pos=p;
+    leafDrag.el.style.left=p.x.toFixed(2)+'%';
+    leafDrag.el.style.top=p.y.toFixed(2)+'%';
+  });
+  window.addEventListener('pointerup',function(){
+    if(!leafDrag) return;
+    var st=leafDrag; leafDrag=null;
+    st.el.classList.remove('picked');
+    if(!st.moved) return;               /* 没挪动，交给 click 打开 */
+    lastLeafDrag=Date.now();
+    var d=state.diaries.filter(function(x){return x.id===st.id;})[0];
+    if(d && st.pos){
+      d.lx=+st.pos.x.toFixed(2); d.ly=+st.pos.y.toFixed(2);
+      st.el.classList.add('moved');
+      save(); Sound.soft(); toast('把这片落叶挪到这里了');
+    }
+  });
   leafLayer.addEventListener('click',function(e){
     var b=e.target.closest('.gleaf'); if(!b) return;
+    if(Date.now()-lastLeafDrag<420) return;
     Sound.soft(); openGroundDiary(b.dataset.id);
   });
 }
