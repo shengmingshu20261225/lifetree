@@ -125,6 +125,7 @@ body.ready .canvas{opacity:1;transform:none}
 .rcard-more{position:absolute;right:7px;top:8px;font-size:10px;color:#B6C7BC}
 .rcard-detail{position:absolute;left:50%;top:100%;transform:translateX(-50%) rotate(calc(-1 * var(--r,0deg)));transform-origin:50% 0;max-height:0;overflow:hidden;opacity:0;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .35s;width:186px}
 .rcard.open .rcard-detail{max-height:260px;opacity:1}
+.rcard.up .rcard-detail{top:auto;bottom:100%;transform-origin:50% 100%}
 .rcard-inner{margin-top:6px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid rgba(160,192,172,.3);box-shadow:0 8px 20px rgba(78,110,92,.1);font-size:11.5px;line-height:1.75;color:#5A6E63}
 .rcard-inner dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
 .rcard-inner dt{color:var(--ink3);font-size:10.5px;white-space:nowrap}
@@ -1420,6 +1421,56 @@ function refreshAnchors(){
   });
 }
 
+/* 卡片完整可见的范围（树坐标：left 记中心、top 记顶端） */
+function cardLimits(el){
+  var w=132, h=64;
+  if(el){
+    var r=el.getBoundingClientRect();
+    if(r.width>1 && r.height>1){ w=r.width; h=r.height; }
+  }
+  var b=treeBox(), cw=b.cw, ch=b.ch;
+  var kx=b.k*10, ky=b.k*7.2;
+  var hw=Math.min(w/2, cw/2-8), hh=Math.min(h, ch-8);
+  return {x0:(3+hw-b.ox)/kx, x1:(cw-3-hw-b.ox)/kx, y0:(3-b.oy)/ky, y1:(ch-3-hh-b.oy)/ky};
+}
+
+/* 展开的卡片如果压到画面边上，往上/往左挪回来，保证整张都看得见 */
+function clampOpenCard(card){
+  setTimeout(function(){
+    if(!card || !card.isConnected) return;
+    var rec=state.records.filter(function(x){return x.id===card.dataset.id;})[0];
+    var c=canvas.getBoundingClientRect();
+    var dt=card.querySelector('.rcard-detail');
+    var dh=dt?dt.scrollHeight:0;
+    var r0=card.getBoundingClientRect();
+    /* 下方放不下、上方放得下 → 详情改成往上翻 */
+    if(dh>4 && (r0.bottom+dh+8)>c.bottom-6 && (r0.top-dh-10)>c.top+6) card.classList.add('up');
+    else if(dh>4 && (r0.bottom+dh+8)>c.bottom-6) card.classList.remove('up');
+
+    var r=card.getBoundingClientRect();
+    var d=dt?dt.getBoundingClientRect():null;
+    if(d && d.height<=2) d=null;   /* 收起的详情只是零高度的空壳，不算尺寸 */
+    var top=Math.min(r.top, d?d.top:r.top), bottom=Math.max(r.bottom, d?d.bottom:r.bottom);
+    var left=Math.min(r.left, d?d.left:r.left), right=Math.max(r.right, d?d.right:r.right);
+    var dx=0, dy=0;
+    if(bottom>c.bottom-6) dy=(c.bottom-6)-bottom;
+    if(top+dy<c.top+6) dy=(c.top+6)-top;
+    if(right>c.right-6) dx=(c.right-6)-right;
+    if(left+dx<c.left+6) dx=(c.left+6)-left;
+    if(!dx && !dy) return;
+    var b=treeBox();
+    var cx=(parseFloat(card.style.left)||0)+(dx/b.k)/10;
+    var cy=(parseFloat(card.style.top)||0)+(dy/b.k)/7.2;
+    if(rec){
+      rec.cx=Math.round(cx*10)/10; rec.cy=Math.round(cy*10)/10;
+      card.dataset.cx=rec.cx; card.dataset.cy=rec.cy;
+    }
+    card.style.left=cx.toFixed(2)+'%'; card.style.top=cy.toFixed(2)+'%';
+    card.classList.add('moved');
+    save();
+  },520);
+}
+
 function placeCards(){
   var s=treeScale(shownG);
   var k=treeBox().k;
@@ -1455,6 +1506,29 @@ function placeCards(){
     c.style.left=(best.x/1000*100).toFixed(2)+'%';
     c.style.top=(best.y/720*100).toFixed(2)+'%';
   });
+
+  /* 放在边上的卡片不能只露一半：整张拉回画面里，老数据越界也一起纠 */
+  clampCardsInView();
+  /* 字体/详情排版稳定后再量一次，避免第一次量到的宽高偏小 */
+  requestAnimationFrame(clampCardsInView);
+}
+
+function clampCardsInView(){
+  var fixed=false;
+  $$('.rcard',cardLayer).forEach(function(c){
+    var rec=state.records.filter(function(x){return x.id===c.dataset.id;})[0];
+    if(!rec || rec.cx==null || rec.cy==null) return;
+    var lim=cardLimits(c);
+    var nx=Math.round(Math.max(lim.x0,Math.min(lim.x1,rec.cx))*10)/10;
+    var ny=Math.round(Math.max(lim.y0,Math.min(lim.y1,rec.cy))*10)/10;
+    if(nx===rec.cx && ny===rec.cy) return;
+    rec.cx=nx; rec.cy=ny;
+    c.dataset.cx=nx; c.dataset.cy=ny;
+    c.style.left=nx+'%'; c.style.top=ny+'%';
+    fixed=true;
+  });
+  if(fixed) save();
+  return fixed;
 }
 
 /* ---- 手动拖动卡片：拖过的位置记住，刷新还在 ---- */
@@ -1479,9 +1553,9 @@ function onCardMove(e){
     cardDrag.moved=true;
     cardDrag.el.classList.add('dragging');
   }
-  var p=pxToTree(e.clientX,e.clientY), bd=treeBounds();
-  var px=Math.max(bd.x0+2,Math.min(bd.x1-2,p.x));
-  var py=Math.max(bd.y0+2,Math.min(bd.y1-2,p.y));
+  var p=pxToTree(e.clientX,e.clientY), lim=cardLimits(cardDrag.el);
+  var px=Math.max(lim.x0,Math.min(lim.x1,p.x));
+  var py=Math.max(lim.y0,Math.min(lim.y1,p.y));
   cardDrag.el.style.left=px.toFixed(2)+'%';
   cardDrag.el.style.top=py.toFixed(2)+'%';
   cardDrag.px=px; cardDrag.py=py;
@@ -1580,7 +1654,7 @@ cardLayer.addEventListener('click',function(e){
   var card=btn.closest('.rcard');
   var open=card.classList.contains('open');
   $$('.rcard',cardLayer).forEach(function(c){ c.classList.remove('open'); });
-  if(!open){ card.classList.add('open'); Sound.tap(); }
+  if(!open){ card.classList.add('open'); Sound.tap(); clampOpenCard(card); }
 });
 /* ==================== 6 · 模块一：身心记录 ==================== */
 function renderRecordList(){
@@ -1769,8 +1843,36 @@ function awardDeco(){
 
 var selectedDeco=null;
 
+/* 让装扮整只留在画面里：中心离四边至少半个身位，缩放/旋转后也不会被切掉一半 */
+function decoLimits(el){
+  var w=54, h=54;
+  if(el){
+    var r=el.getBoundingClientRect();
+    if(r.width>1 && r.height>1){ w=r.width; h=r.height; }
+  }
+  var b=treeBox(), cw=b.cw, ch=b.ch;
+  var kx=b.k*10, ky=b.k*7.2;
+  var hw=Math.min(w/2+3, cw/2-6), hh=Math.min(h/2+3, ch/2-6);
+  return {x0:(hw-b.ox)/kx, x1:(cw-hw-b.ox)/kx, y0:(hh-b.oy)/ky, y1:(ch-hh-b.oy)/ky};
+}
+
+/* 把越界的老数据拉回画面内，返回是否改过 */
+function clampDecoToView(d,el){
+  if(!d||!el) return false;
+  var lim=decoLimits(el);
+  var nx=Math.max(lim.x0,Math.min(lim.x1,d.x));
+  var ny=Math.max(lim.y0,Math.min(lim.y1,d.y));
+  nx=Math.round(nx*10)/10; ny=Math.round(ny*10)/10;
+  if(nx===d.x && ny===d.y) return false;
+  d.x=nx; d.y=ny;
+  el.style.left=nx+'%'; el.style.top=ny+'%';
+  el.style.zIndex=String(200+Math.round(ny*10));
+  return true;
+}
+
 function renderDecoLayer(){
   while(decoLayer.firstChild) decoLayer.removeChild(decoLayer.firstChild);
+  var fixed=false;
   state.decos.forEach(function(d){
     var def=decoById(d.type); if(!def) return;
     var el=document.createElement('div');
@@ -1783,7 +1885,9 @@ function renderDecoLayer(){
     el.style.zIndex=String(200+Math.round((d.y||50)*10));
     el.innerHTML=def.svg;
     decoLayer.appendChild(el);
+    if(clampDecoToView(d,el)) fixed=true;
   });
+  if(fixed) save();
   placeTools();
 }
 
@@ -1793,10 +1897,17 @@ function placeTools(){
   var def=decoById(d.type)||{size:54};
   var off=Math.max(30,(def.size*(d.s||1))/2+26);
   var p=treePctToCanvas(d.x,d.y);
+  var b=treeBox();
+  var cxPx=p.x/100*b.cw, cyPx=p.y/100*b.ch;
+  /* 下面放不下就挪到上面，左右贴边就横着挪回来，工具条永远完整可见 */
+  var below=(cyPx+off+26)<=b.ch;
+  var half=96, shift=0;
+  if(cxPx-half<4) shift=4-(cxPx-half);
+  else if(cxPx+half>b.cw-4) shift=(b.cw-4)-(cxPx+half);
   decoTools.hidden=false;
   decoTools.style.left=p.x+'%';
   decoTools.style.top=p.y+'%';
-  decoTools.style.transform='translate(-50%,-50%) translateY('+off.toFixed(0)+'px)';
+  decoTools.style.transform='translate(-50%,-50%) translate('+shift.toFixed(0)+'px,'+(below?off:-off)+'px)';
   placeRot(d);
 }
 
@@ -1821,7 +1932,17 @@ function setDecoRot(d,deg){
   if(range) range.value=d.r;
   var val=$('#decoList .rot-val[data-rot="'+d.id+'"]');
   if(val) val.textContent=d.r+'°';
+  if(el) reclampDeco(d,el);
   placeRot(d);
+}
+
+/* 旋转、缩放之后身形变了，可能又挤出画面：再拉回来一次 */
+function reclampDeco(d,el){
+  el=el||decoLayer.querySelector('.deco[data-id="'+d.id+'"]');
+  if(!el) return false;
+  var changed=clampDecoToView(d,el);
+  if(changed){ save(); placeTools(); }
+  return changed;
 }
 
 function renderDecoList(){
@@ -1883,9 +2004,9 @@ decoLayer.addEventListener('pointerdown',function(e){
   var rect=canvas.getBoundingClientRect();
   el.classList.add('dragging');
   function move(ev){
-    var p=pxToTree(ev.clientX,ev.clientY), bd=treeBounds();
-    item.x=Math.max(bd.x0+1.5,Math.min(bd.x1-1.5,Math.round(p.x*10)/10));
-    item.y=Math.max(bd.y0+2,Math.min(bd.y1-2,Math.round(p.y*10)/10));
+    var p=pxToTree(ev.clientX,ev.clientY), lim=decoLimits(el);
+    item.x=Math.max(lim.x0,Math.min(lim.x1,Math.round(p.x*10)/10));
+    item.y=Math.max(lim.y0,Math.min(lim.y1,Math.round(p.y*10)/10));
     el.style.left=item.x+'%'; el.style.top=item.y+'%';
     el.style.zIndex=String(200+Math.round(item.y*10));
     placeTools();
@@ -1922,7 +2043,7 @@ decoTools.addEventListener('click',function(e){
   d.s=act==='plus'?Math.min(2.4,Math.round((s+0.15)*100)/100):Math.max(0.45,Math.round((s-0.15)*100)/100);
   save();
   var el=decoLayer.querySelector('.deco[data-id="'+d.id+'"]');
-  if(el) el.style.setProperty('--s',d.s);
+  if(el){ el.style.setProperty('--s',d.s); reclampDeco(d,el); }
   placeRot(d);
   Sound.tap();
 });
