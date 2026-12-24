@@ -176,11 +176,11 @@ body.ready .canvas{opacity:1;transform:none}
 .burrow{position:absolute;left:50%;bottom:1.6%;z-index:5;transform:translateX(-50%);width:46px;height:52px;border:0;background:transparent;cursor:pointer;display:grid;place-items:end center;padding:0;opacity:.72;transition:opacity .3s,transform .3s}
 .burrow:hover{opacity:1;transform:translateX(-50%) translateY(-2px)}
 .burrow svg{width:42px;height:46px}
-.burrow-count{position:absolute;right:-3px;bottom:12px;width:22px;height:22px;border-radius:999px;background:rgba(126,170,138,.95);display:grid;place-items:center;box-shadow:0 3px 8px rgba(80,110,90,.24)}
+.burrow-count{position:absolute;right:-3px;bottom:12px;width:22px;height:22px;border-radius:999px;background:rgba(253,248,238,.94);display:grid;place-items:center;box-shadow:0 3px 8px rgba(120,96,60,.18);border:1px solid rgba(201,164,111,.55)}
 .burrow-count[hidden]{display:none}
 .burrow-count svg{width:14px;height:14px;display:block}
 
-/* 落叶 / 栗子：用图形代替数字 */
+/* 落叶 / 种子：用图形代替数字 */
 .pile{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center;justify-content:flex-end;max-width:150px;vertical-align:middle}
 .pile-ico{display:block;width:13px;height:13px}
 .pile-ico svg{width:100%;height:100%;display:block}
@@ -800,7 +800,7 @@ body.ready .canvas{opacity:1;transform:none}
       <div class="section-title"><span>我的日记</span><span class="muted pile" id="diaryCount"></span></div>
       <div class="tabs">
         <button class="tab active" data-tab="ground" title="在地面的日记，像落叶一样摊着">地面的<span class="tab-pile" id="tabGround"></span></button>
-        <button class="tab" data-tab="buried" title="埋进地下的日记，像栗子一样藏着">地下的<span class="tab-pile" id="tabBuried"></span></button>
+        <button class="tab" data-tab="buried" title="埋进地下的日记，像种子一样藏着">地下的<span class="tab-pile" id="tabBuried"></span></button>
       </div>
       <div class="list" id="diaryList"></div>
     </div>
@@ -2209,13 +2209,18 @@ decoLayer.addEventListener('pointerdown',function(e){
 /* ==================== 8 · 模块三：树洞 ==================== */
 var diaryTab='ground';
 
-/* 一片落叶 = 一篇摊在地面的日记；一颗栗子 = 一篇埋进地下的日记 */
+/* 一片落叶 = 一篇摊在地面的日记；一颗种子 = 一篇埋进地下的日记 */
 var ICO_LEAF='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 2.2C7.8 2.2 3 5.2 3 10c0 1.2.4 2.3 1.1 3.1.5-3.3 2.6-5.7 6.1-7-2.9 1.9-4.6 4-5.1 7.1.8.4 1.7.6 2.5.6 4.5 0 6-4.7 6-11.6z" fill="#A9CCA9"/><path d="M4.2 13.4c1.3-2.9 3.1-4.7 5.6-6" stroke="#8CB88E" stroke-width="1" stroke-linecap="round" fill="none"/></svg>';
-var ICO_CHESTNUT='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5c.7 0 1.1 1 1.1 1.8H6.9C6.9 2.5 7.3 1.5 8 1.5z" fill="#A8845A"/><ellipse cx="8" cy="9.2" rx="5.2" ry="4.9" fill="#C29A67"/><ellipse cx="8" cy="8.8" rx="3.5" ry="3.2" fill="#DCBB8C"/><path d="M6.6 8.2c.5-.5 1.2-.5 1.7 0" stroke="#B99873" stroke-width=".9" stroke-linecap="round" fill="none"/></svg>';
+var ICO_SEED='<svg viewBox="0 0 16 16" aria-hidden="true">'+
+  '<path d="M8.3 1.3c3.2 2 5 5.1 5 8 0 3.1-2.3 5.4-5.3 5.4S2.7 12.4 2.7 9.3c0-3 2-6 5.6-8z" fill="#C9A46F"/>'+
+  '<path d="M8.3 1.3C6.6 2.4 5.3 3.7 4.5 5.2" stroke="#E6CBA0" stroke-width="1.1" fill="none" stroke-linecap="round"/>'+
+  '<path d="M11.3 6.1c.6 1.1.9 2.3.9 3.4 0 1.3-.4 2.4-1.2 3.2" stroke="#B0824F" stroke-width=".9" fill="none" stroke-linecap="round"/>'+
+  '<path d="M8.4 4.6c1.1 1.2 1.7 2.6 1.9 4.1" stroke="#DDBD8C" stroke-width=".8" fill="none" stroke-linecap="round"/>'+
+  '</svg>';
 
 function pileHTML(n,kind,max){
   if(!n) return '';
-  var m=Math.max(0,Math.min(n,max)), svg=kind==='buried'?ICO_CHESTNUT:ICO_LEAF, s='';
+  var m=Math.max(0,Math.min(n,max)), svg=kind==='buried'?ICO_SEED:ICO_LEAF, s='';
   for(var i=0;i<m;i++) s+='<span class="pile-ico">'+svg+'</span>';
   if(n>max) s+='<span class="pile-more">…</span>';
   return s;
@@ -2339,7 +2344,7 @@ function renderDiaryList(){
       : '<button data-act="fold">'+(folded?'展开':'折叠')+'</button><button data-act="bury">埋进地下</button><button data-act="del">删除</button>';
     return '<div class="ditem'+(folded?' folded':'')+'" data-id="'+d.id+'">'+
       '<div class="ditem-top"><span class="dico" title="'+(diaryTab==='buried'?'埋在地下的':'摊在地面的')+'">'+
-        (diaryTab==='buried'?ICO_CHESTNUT:ICO_LEAF)+'</span>'+
+        (diaryTab==='buried'?ICO_SEED:ICO_LEAF)+'</span>'+
       '<span class="dtag">'+esc(d.mood||'无标签')+'</span>'+
       '<span class="ddate">'+fmtDate(d.ts)+' '+fmtTime(d.ts)+'</span></div>'+
       '<p class="dtext">'+esc(d.text)+'</p>'+
@@ -2351,7 +2356,7 @@ function updateBurrow(){
   var n=state.diaries.filter(function(d){return d.state==='buried';}).length;
   var badge=$('#burrowCount');
   if(!badge) return;
-  if(n){ badge.hidden=false; badge.innerHTML=ICO_CHESTNUT; badge.title='地下藏着日记'; }
+  if(n){ badge.hidden=false; badge.innerHTML=ICO_SEED; badge.title='地下藏着日记'; }
   else { badge.hidden=true; badge.innerHTML=''; badge.removeAttribute('title'); }
 }
 
