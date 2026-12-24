@@ -190,6 +190,20 @@ body.ready .canvas{opacity:1;transform:none}
 .dico{flex:none;width:15px;height:15px;display:block}
 .dico svg{width:100%;height:100%;display:block}
 
+/* ================= 地面上的落叶（每篇摊在地面的日记一片） ================= */
+#leafLayer{position:absolute;left:0;top:0;width:1000px;height:720px;transform-origin:0 0;pointer-events:none;z-index:5}
+.gleaf{position:absolute;width:36px;height:36px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;
+  transform:translate(-50%,-50%) rotate(var(--gr,0deg));transform-origin:50% 50%;
+  transition:transform .38s cubic-bezier(.2,.9,.3,1),filter .3s;filter:drop-shadow(0 4px 7px rgba(150,125,45,.22));
+  animation:leafSway 5.6s ease-in-out infinite}
+.gleaf svg{width:100%;height:100%;display:block}
+.gleaf:hover{transform:translate(-50%,-50%) rotate(var(--gr,0deg)) scale(1.16);filter:drop-shadow(0 6px 12px rgba(150,125,45,.32))}
+.gleaf.picked{animation:none}
+@keyframes leafSway{0%,100%{margin-top:0}50%{margin-top:-3px}}
+.leaf-paper{padding:2px 2px 0}
+.leaf-paper .dtag{display:inline-block;margin-bottom:8px}
+.leaf-paper p{margin:0;font-size:12.5px;line-height:1.95;color:#4E6357;white-space:pre-wrap;word-break:break-word;max-height:44vh;overflow:auto}
+
 /* ================= 面板 ================= */
 .panel{position:absolute;top:64px;right:8px;bottom:8px;width:392px;max-width:calc(100% - 16px);display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:rgba(252,254,250,.94);border:1px solid rgba(255,255,255,.9);box-shadow:var(--shadow);backdrop-filter:blur(16px);transform:translateX(calc(100% + 28px));transition:transform .55s cubic-bezier(.35,.05,.15,1);z-index:7}
 .panel.open{transform:none}
@@ -651,6 +665,7 @@ body.ready .canvas{opacity:1;transform:none}
       </svg>
 
       <div class="overlay">
+        <div id="leafLayer"></div>
         <div id="decoLayer"></div>
         <div id="cardLayer"></div>
         <div class="deco-tools" id="decoTools" hidden>
@@ -917,6 +932,7 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a
 var elPoints=$('#pointsNum'), elLevel=$('#levelName'), elBar=$('#growthBar');
 var canvas=$('#canvas'), stage=$('#stage'), treeSvg=$('#treeSvg'), treeBody=$('#treeBody');
 var cardLayer=$('#cardLayer'), decoLayer=$('#decoLayer'), decoTools=$('#decoTools'), decoRotEl=$('#decoRot');
+var leafLayer=$('#leafLayer');
 var modal=$('#modal'), modalCard=$('#modalCard'), toastEl=$('#toast');
 
 /* ==================== 1 · 本地数据 ==================== */
@@ -2175,7 +2191,60 @@ function pileHTML(n,kind,max){
   return s;
 }
 
+/* 主场景草地上的一片嫩黄落叶 = 一篇摊在地面的日记 */
+var GLEAF_SPOTS=[[29,87],[37,91],[45,94.5],[55,94.5],[63,91],[71,87],
+                 [25,79],[75,79],[21,71],[79,71],[33,83],[67,83]];
+var GLEAF_ROT=[-24,14,-8,22,-16,10,18,-12,26,-20,-4,8];
+var ICO_FALLLEAF='<svg viewBox="0 0 40 40" aria-hidden="true">'+
+  '<path d="M32 6C15 6 6 15 6 26c0 3.4 1.1 6.3 3 8.4 1-8.2 6.2-14.4 15.2-17.6-7.4 4.2-12.2 10.4-13.2 17.7 2 1.1 4.3 1.7 6.6 1.7C28.4 36.2 32 24.6 32 6Z" fill="#F2E28A" stroke="#DCC65F" stroke-width="1.2" stroke-linejoin="round"/>'+
+  '<path d="M8.6 34.2C11.6 27 17 21.6 25.4 18" fill="none" stroke="#CBB550" stroke-width="1.1" stroke-linecap="round"/>'+
+  '</svg>';
+
+function renderLeafLayer(){
+  if(!leafLayer) return;
+  var ground=state.diaries.filter(function(d){return d.state!=='buried';})
+    .sort(function(a,b){return a.ts-b.ts;});
+  leafLayer.innerHTML=ground.map(function(d,i){
+    var s=GLEAF_SPOTS[i%GLEAF_SPOTS.length];
+    var lap=Math.floor(i/GLEAF_SPOTS.length);
+    var x=s[0]+lap*2.6, y=s[1]-lap*2.2;
+    var rot=GLEAF_ROT[i%GLEAF_ROT.length]+lap*9;
+    return '<button class="gleaf" data-id="'+d.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--gr:'+rot+'deg" '+
+      'title="'+esc(fmtDate(d.ts))+' · 点开看看">'+ICO_FALLLEAF+'</button>';
+  }).join('');
+}
+
+function buryDiary(d){
+  if(!d) return;
+  d.state='buried'; save(); renderDiaryList(); Sound.drop();
+  toast('埋进树下了，点树下的小门可以挖出来');
+}
+
+function openGroundDiary(id){
+  var d=state.diaries.filter(function(x){return x.id===id;})[0];
+  if(!d){ toast('这片叶子找不到了'); return; }
+  openModal(
+    '<div class="modal-head"><div><h3>一片落叶</h3>'+
+      '<p>'+esc(fmtDate(d.ts))+' '+fmtTime(d.ts)+'，摊在树下的草地上</p></div>'+
+      '<button class="modal-close" data-x>×</button></div>'+
+    '<div class="leaf-paper"><span class="dtag">'+esc(d.mood||'无标签')+'</span>'+
+      '<p>'+esc(d.text)+'</p></div>'+
+    '<div class="modal-foot"><button class="btn ghost" data-bury>埋进地下</button>'+
+      '<button class="btn primary" data-x>收好</button></div>'
+  );
+  var by=modalCard.querySelector('[data-bury]');
+  if(by) by.onclick=function(){ closeModal(); buryDiary(d); };
+}
+
+if(leafLayer){
+  leafLayer.addEventListener('click',function(e){
+    var b=e.target.closest('.gleaf'); if(!b) return;
+    Sound.soft(); openGroundDiary(b.dataset.id);
+  });
+}
+
 function renderDiaryList(){
+  renderLeafLayer();
   var all=state.diaries.slice().sort(function(a,b){return b.ts-a.ts;});
   var buried=all.filter(function(d){return d.state==='buried';});
   var ground=all.filter(function(d){return d.state!=='buried';});
@@ -2238,7 +2307,7 @@ $('#diaryList').addEventListener('click',function(e){
   var act=b.dataset.act;
 
   if(act==='fold'){ d.state=(d.state==='folded')?'open':'folded'; save(); renderDiaryList(); Sound.soft(); return; }
-  if(act==='bury'){ d.state='buried'; save(); renderDiaryList(); Sound.drop(); toast('埋进树下了，点树下的小门可以挖出来'); return; }
+  if(act==='bury'){ buryDiary(d); return; }
   if(act==='dig'){ d.state='folded'; save(); renderDiaryList(); Sound.soft(); toast('挖出来了'); return; }
   if(act==='del'){
     askConfirm('真的要删掉这一篇吗？<br>生命值会减少 5 点。删掉的会在回收站放 30 天，想留还能捡回来。','删掉').then(function(ok){
@@ -3383,6 +3452,7 @@ function fitCanvas(){
   treeSvg.style.width=b.w+'px'; treeSvg.style.height=b.h+'px';
   var tf='translate('+b.ox+'px,'+b.oy+'px) scale('+b.k+')';
   decoLayer.style.transform=tf; cardLayer.style.transform=tf;
+  if(leafLayer) leafLayer.style.transform=tf;
 }
 
 /* ==================== 12 · 通用交互 ==================== */
