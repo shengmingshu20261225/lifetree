@@ -394,6 +394,24 @@ body.ready .canvas{opacity:1;transform:none}
 .snake-key[data-dir="down"]{grid-column:2;grid-row:2}
 .snake-key[data-dir="right"]{grid-column:3;grid-row:2}
 
+/* 2048 */
+.g2-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.g2-board{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:7px;width:272px;height:272px;padding:8px;border-radius:16px;background:#EDF4EC;box-shadow:inset 0 0 0 1px rgba(150,180,160,.3);touch-action:none;user-select:none}
+.g2-cell{display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,.6);font-weight:600;font-size:19px;line-height:1;color:#4E6B5B;font-variant-numeric:tabular-nums;transition:background .18s,color .18s}
+.g2-cell.has{animation:g2pop .26s ease}
+@keyframes g2pop{0%{transform:scale(.86)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.g2-cell[data-v="2"]{background:#E4F0E3;color:#4E6B5B}
+.g2-cell[data-v="4"]{background:#CBDEC9;color:#3E5A48}
+.g2-cell[data-v="8"]{background:#C6DFC8;color:#3C5A48}
+.g2-cell[data-v="16"]{background:#B6D4BE;color:#31533F}
+.g2-cell[data-v="32"]{background:#A6C8B4;color:#2A4B38}
+.g2-cell[data-v="64"]{background:#F0DDB0;color:#6B5330}
+.g2-cell[data-v="128"]{background:#EFD39B;color:#6B4F26;font-size:17px}
+.g2-cell[data-v="256"]{background:#EBC488;color:#68481F;font-size:17px}
+.g2-cell[data-v="512"]{background:#E5B475;color:#63441C;font-size:17px}
+.g2-cell[data-v="1024"]{background:#DFA566;color:#5C3E17;font-size:14.5px}
+.g2-cell[data-v="2048"]{background:#D99558;color:#FFF8EC;font-size:14.5px;box-shadow:0 0 0 2px rgba(255,255,255,.7) inset}
+
 /* 搜索 */
 .search-wrap{display:flex;align-items:center;gap:9px;width:430px;max-width:80vw;height:44px;padding:0 15px;border-radius:14px;background:#fff;border:1px solid rgba(160,192,172,.5);box-shadow:inset 0 1px 2px rgba(120,150,132,.06)}
 .search-wrap svg{width:16px;height:16px;stroke:#8FAE9B;fill:none;stroke-width:1.7;stroke-linecap:round;flex:none}
@@ -771,7 +789,7 @@ body.ready .canvas{opacity:1;transform:none}
     </div>
     <div class="panel-body">
       <div class="buried-note">
-        <span>七个小东西，随手玩两下。关掉就什么都不留下，不用负责，也不用写好。</span>
+        <span>八个小东西，随手玩两下。关掉就什么都不留下，不用负责，也不用写好。</span>
       </div>
       <div class="section-title"><span>挑一个</span></div>
       <div class="toy-row" id="toyRow">
@@ -798,6 +816,10 @@ body.ready .canvas{opacity:1;transform:none}
         <button class="toy" data-toy="woodfish">
           <svg viewBox="0 0 32 32" fill="none"><path d="M15.6 8.6c5.2 0 9.2 3.2 9.2 7.6s-4 7.6-9.2 7.6c-5.2 0-9.2-3.2-9.2-7.6s4-7.6 9.2-7.6z" fill="#E4C79B" stroke="#C4A273" stroke-width="1.3"/><path d="M6.6 13.4c1.6-.8 3.2-.6 4.2.6-1.2 1-2.8 1.1-4.2.3z" fill="#C9A87C"/><circle cx="13.4" cy="15.2" r="1" fill="#8B6E4C"/><path d="M17.6 11.6v9.6" stroke="#B08F65" stroke-width="1.2" stroke-linecap="round"/><path d="M23.4 6.6l5 4.6-5.6 3.2z" fill="#CBB392" stroke="#AE936E" stroke-width="1.1" stroke-linejoin="round"/><path d="M9 26h15" stroke="#A9C5B2" stroke-width="1.4" stroke-linecap="round"/></svg>
           <span>敲敲木鱼<i>一下就一声</i></span>
+        </button>
+        <button class="toy" data-toy="g2048">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="4.4" y="4.4" width="23.2" height="23.2" rx="5" fill="#F7F3E7" stroke="#C9BB98" stroke-width="1.3"/><rect x="7.2" y="7.2" width="8.2" height="8.2" rx="2.2" fill="#E7DCC0"/><rect x="16.6" y="7.2" width="8.2" height="8.2" rx="2.2" fill="#DCC9A0"/><rect x="7.2" y="16.6" width="8.2" height="8.2" rx="2.2" fill="#DCC9A0"/><path d="M18.4 19.2h4.6M20.7 17v4.6" stroke="#A8895C" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>玩一局 2048<i>方向键或划一划</i></span>
         </button>
         <button class="toy" data-toy="snake">
           <svg viewBox="0 0 32 32" fill="none"><rect x="4.5" y="4.5" width="23" height="23" rx="5" fill="#F2FAF5" stroke="#9CC3A6" stroke-width="1.3"/><path d="M9 22.5h5.5c2.4 0 3.6-1.4 3.6-3.4s-1.2-3.4-3.6-3.4H12c-1.6 0-2.6-1-2.6-2.4S10.4 11 12 11h6.5" stroke="#7FB894" stroke-width="1.9" stroke-linecap="round"/><circle cx="19.4" cy="10.8" r="2.2" fill="#8CC3A4"/><circle cx="20" cy="10.2" r=".7" fill="#FFF"/><circle cx="23.5" cy="21.5" r="2" fill="#F3CE86"/></svg>
@@ -2186,6 +2208,7 @@ $$('.toy').forEach(function(b){
     else if(t==='sudoku') openSudoku();
     else if(t==='woodfish') openWoodfish();
     else if(t==='snake') openSnake();
+    else if(t==='g2048') open2048();
   });
 });
 
@@ -2927,6 +2950,144 @@ function openSnake(){
     over=true;
     clearInterval(timer);
     window.removeEventListener('keydown',onKey);
+  };
+}
+
+/* ---- 2048：4×4 方块，方向键 / 划一划 / 按钮 ---- */
+function open2048(){
+  openModal(
+    '<div class="modal-head"><div><h3>2048</h3><p>一样大的两块碰到一起会合成一块，目标是 2048</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="g2-wrap">'+
+      '<div class="g2-board" id="g2Board" aria-label="2048 棋盘"></div>'+
+      '<div class="snake-pad" id="g2Pad">'+
+        '<button type="button" class="snake-key" data-gdir="up" style="grid-column:2;grid-row:1">↑</button>'+
+        '<button type="button" class="snake-key" data-gdir="left" style="grid-column:1;grid-row:2">←</button>'+
+        '<button type="button" class="snake-key" data-gdir="down" style="grid-column:2;grid-row:2">↓</button>'+
+        '<button type="button" class="snake-key" data-gdir="right" style="grid-column:3;grid-row:2">→</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="game-bar"><span>得分 <b id="g2Score">0</b></span><span id="g2Best">最高 0</span><span id="g2State">开始吧</span></div>'+
+    '<div class="modal-foot"><button class="btn ghost tiny" id="g2Again" type="button">重来一局</button></div>'
+  );
+  var board=$('#g2Board'), scoreEl=$('#g2Score'), bestEl=$('#g2Best'), stateEl=$('#g2State');
+  var grid=[], score=0, over=false, won=false;
+  var BEST_KEY='lifetree.g2048.best';
+  var best=0;
+  try{ best=parseInt(localStorage.getItem(BEST_KEY),10)||0; }catch(e){ best=0; }
+
+  function blank(){ var a=[]; for(var i=0;i<16;i++) a.push(0); return a; }
+  function empties(){ var r=[]; for(var i=0;i<16;i++) if(!grid[i]) r.push(i); return r; }
+  function spawn(){
+    var e=empties(); if(!e.length) return;
+    grid[e[Math.floor(Math.random()*e.length)]] = Math.random()<0.9 ? 2 : 4;
+  }
+  function canMove(){
+    if(empties().length) return true;
+    for(var y=0;y<4;y++) for(var x=0;x<4;x++){
+      var v=grid[y*4+x];
+      if(x<3 && grid[y*4+x+1]===v) return true;
+      if(y<3 && grid[(y+1)*4+x]===v) return true;
+    }
+    return false;
+  }
+  function draw(){
+    var html='';
+    for(var i=0;i<16;i++){
+      var v=grid[i];
+      html+='<div class="g2-cell'+(v?' has':'')+'" data-v="'+(v||0)+'">'+(v||'')+'</div>';
+    }
+    board.innerHTML=html;
+    scoreEl.textContent=score;
+    if(score>best){
+      best=score;
+      try{ localStorage.setItem(BEST_KEY,String(best)); }catch(e){}
+    }
+    bestEl.textContent='最高 '+best;
+    if(grid.indexOf(2048)>=0 && !won){
+      won=true;
+      stateEl.textContent='到 2048 了';
+      Sound.chime();
+      toast('2048 合出来了');
+    }else if(!canMove()){
+      over=true;
+      stateEl.textContent='走不动了，重来一局';
+    }else if(!won){
+      stateEl.textContent = score>=1024?'很稳':(score>=256?'渐入佳境':'开始吧');
+    }
+  }
+  /* 一行往一个方向压：先挤掉空格，相邻相同就合成，返回新行和得分 */
+  function slide(vals){
+    var a=vals.filter(function(v){ return v; }), out=[], gained=0;
+    for(var i=0;i<a.length;i++){
+      if(a[i]===a[i+1]){ out.push(a[i]*2); gained+=a[i]*2; i++; }
+      else out.push(a[i]);
+    }
+    while(out.length<4) out.push(0);
+    return {line:out, gained:gained, moved:out.join(',')!==vals.join(',')};
+  }
+  function move(dir){
+    if(over) return false;
+    var idxs=[];
+    for(var i=0;i<4;i++){
+      if(dir==='left') idxs.push([i*4,i*4+1,i*4+2,i*4+3]);
+      else if(dir==='right') idxs.push([i*4+3,i*4+2,i*4+1,i*4]);
+      else if(dir==='up') idxs.push([i,i+4,i+8,i+12]);
+      else idxs.push([i+12,i+8,i+4,i]);
+    }
+    var next=grid.slice(), moved=false, gained=0;
+    idxs.forEach(function(ix){
+      var r=slide(ix.map(function(k){ return grid[k]; }));
+      if(r.moved) moved=true;
+      gained+=r.gained;
+      for(var j=0;j<4;j++) next[ix[j]]=r.line[j];
+    });
+    if(!moved) return false;
+    grid=next;
+    score+=gained;
+    spawn();
+    draw();
+    if(gained) Sound.soft(); else Sound.tap();
+    return true;
+  }
+  function reset(){
+    grid=blank(); score=0; over=false; won=false;
+    spawn(); spawn();
+    stateEl.textContent='开始吧';
+    draw();
+  }
+
+  $('#g2Pad').addEventListener('click',function(e){
+    var b=e.target.closest('[data-gdir]'); if(!b) return;
+    move(b.dataset.gdir);
+  });
+
+  function onKey(e){
+    var m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+    if(m[e.key]){ e.preventDefault(); move(m[e.key]); }
+  }
+  window.addEventListener('keydown',onKey);
+
+  var sw=null;
+  function onDown(e){ sw={x:e.clientX,y:e.clientY}; }
+  function onUp(e){
+    if(!sw) return;
+    var dx=e.clientX-sw.x, dy=e.clientY-sw.y;
+    sw=null;
+    if(Math.abs(dx)<24 && Math.abs(dy)<24) return;
+    move(Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
+  }
+  board.addEventListener('pointerdown',onDown);
+  window.addEventListener('pointerup',onUp);
+
+  var again=$('#g2Again');
+  if(again) again.onclick=function(){ reset(); Sound.tap(); };
+
+  reset();
+
+  modalCleanup=function(){
+    window.removeEventListener('keydown',onKey);
+    window.removeEventListener('pointerup',onUp);
+    board.removeEventListener('pointerdown',onDown);
   };
 }
 
