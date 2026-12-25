@@ -69,6 +69,20 @@ export function requireAuth(req) {
   return body.sub;
 }
 
+/**
+ * 在 requireAuth 之上再确认账号还在。
+ * JWT 是无状态的：账号注销后旧 token 在有效期内仍然“验签通过”，
+ * 所以凡是要读写用户数据的接口都该走这个。
+ */
+export async function requireLiveUser(req, dbQuery) {
+  const uid = requireAuth(req);
+  const r = await dbQuery('select 1 from users where id = $1', [uid]);
+  if (!r.rows.length) {
+    throw Object.assign(new Error('这个账号已经不在了'), { status: 401, code: 'account_gone' });
+  }
+  return uid;
+}
+
 export function randomToken(bytes = 32) {
   return crypto.randomBytes(bytes).toString('base64url');
 }

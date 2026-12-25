@@ -3,7 +3,7 @@
 // 先用旧包裹体做一致性校验：库里已经被别人改过就拒绝，避免把账号锁死
 import { ok, fail, methodNotAllowed, readJson, applyCors, handleError } from '../_lib/http.js';
 import { dbQuery } from '../_lib/db.js';
-import { requireAuth } from '../_lib/auth.js';
+import { requireAuth, requireLiveUser } from '../_lib/auth.js';
 
 const B64 = /^[A-Za-z0-9+/=\s]+$/;
 const asB64 = (v, min = 28, max = 4096) => {
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
   try {
-    const uid = requireAuth(req);
+    const uid = await requireLiveUser(req, dbQuery);
     const body = await readJson(req);
     const next = asB64(body.key_blob);
     const prev = asB64(body.old_key_blob);

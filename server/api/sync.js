@@ -3,7 +3,7 @@
 // 约定：正文一律是密文 base64；服务端只做搬运与冲突判定，不看内容
 import { ok, fail, methodNotAllowed, readJson, applyCors, handleError } from './_lib/http.js';
 import { dbQuery, withUser } from './_lib/db.js';
-import { requireAuth } from './_lib/auth.js';
+import { requireAuth, requireLiveUser } from './_lib/auth.js';
 
 const MAX_PER_KIND = 50;
 const MAX_TOTAL = 200;
@@ -207,7 +207,7 @@ export default async function handler(req, res) {
   applyCors(req, res);
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   try {
-    const uid = requireAuth(req);
+    const uid = await requireLiveUser(req, dbQuery);
     if (req.method === 'GET') return await handleGet(req, res, uid);
     if (req.method === 'POST') return await handlePost(req, res, uid);
     return methodNotAllowed(res, ['GET', 'POST']);
