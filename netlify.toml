@@ -1,0 +1,17 @@
+# Netlify 部署：函数托管 /api/*，静态页托管 public/
+[build]
+  base = "server"
+  publish = "public"
+  functions = "functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+# 其余路径回落单页
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
