@@ -506,6 +506,11 @@ body.ready .canvas{opacity:1;transform:none}
 .vault-body{display:flex;flex-direction:column;gap:12px;padding:2px 2px 4px}
 .vault-body .btn{width:100%}
 .vault-tip{margin:0;font-size:11px;color:var(--ink3);line-height:1.9;letter-spacing:.03em}
+.cloud-row{display:flex;gap:10px}
+.cloud-row .btn{flex:1}
+.crow{display:flex;align-items:center;gap:9px;font-size:11.5px;color:var(--ink2);letter-spacing:.03em;cursor:pointer}
+.crow input{width:15px;height:15px;accent-color:#7AA384}
+.recovery-code{margin:2px 0;padding:16px 12px;border-radius:16px;background:rgba(122,163,132,.13);border:1px dashed rgba(122,163,132,.5);text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:19px;letter-spacing:.20em;color:#3E4E46}
 </style>
 </head>
 <body>
@@ -636,6 +641,9 @@ body.ready .canvas{opacity:1;transform:none}
       <div class="pill level"><span id="levelName">幼苗</span></div>
       <div class="pill">生命值 <b id="pointsNum">0</b></div>
       <div class="growth"><i id="growthBar"></i></div>
+      <button class="icon-btn" id="cloudBtn" title="登录后可同步" aria-label="账号与同步">
+        <svg viewBox="0 0 24 24"><path d="M7.4 17.4h9.3a3.4 3.4 0 00.4-6.8 5.2 5.2 0 00-10-1.3 3.9 3.9 0 00.3 8.1z"/></svg>
+      </button>
       <button class="icon-btn" id="vaultBtn" title="开启本地加密" aria-label="本地加密">
         <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/><circle cx="12" cy="15.2" r="1.3"/></svg>
       </button>
@@ -1000,7 +1008,7 @@ function sanitizeOpts(o){
   return out;
 }
 
-function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],trash:[],sound:true,scene:'day',decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
+function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],trash:[],sound:true,scene:'day',decoLog:{date:'',pts:0},opts:sanitizeOpts(null),u:0,syncOn:false};}
 var state=fresh();
 
 /* ---------- 1.1 · 加密保险库（WebCrypto + IndexedDB） ----------
@@ -1061,14 +1069,14 @@ var Vault=(function(){
           base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
       });
   }
-  function sealKey(key,text){
+  function sealKey(key,text,aad){
     var iv=rnd(12);
-    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:enc(VAULT_AAD)},key,enc(text))
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:enc(aad||VAULT_AAD)},key,enc(text))
       .then(function(ct){ return {iv:b64(iv),ct:b64(ct)}; });
   }
-  function openKey(key,rec){
+  function openKey(key,rec,aad){
     return crypto.subtle.decrypt(
-      {name:'AES-GCM',iv:unb64(rec.iv),additionalData:enc(VAULT_AAD)},key,unb64(rec.ct)
+      {name:'AES-GCM',iv:unb64(rec.iv),additionalData:enc(aad||VAULT_AAD)},key,unb64(rec.ct)
     ).then(function(pt){ return dec(pt); });
   }
 
@@ -1152,9 +1160,287 @@ var Vault=(function(){
     return true;
   }
 
+  async function exportDek(){
+    if(!dek) throw new Error('locked');
+    var raw=await crypto.subtle.exportKey('raw',dek);
+    return b64(raw);
+  }
+  /* 用任意口令包一份 DEK（换设备登录 / 恢复码都用这个） */
+  async function wrapWith(pw){
+    if(!dek) throw new Error('locked');
+    var salt=rnd(16), iter=VAULT_ITER;
+    var kek=await kekFrom(pw,salt,iter);
+    var raw=await crypto.subtle.exportKey('raw',dek);
+    var w=await sealKey(kek,b64(raw));
+    return {salt:b64(salt),iter:iter,blob:w};
+  }
+  async function unwrapWith(pw,saltB64,iter,blob){
+    var kek=await kekFrom(pw,unb64(saltB64),iter||VAULT_ITER);
+    return openKey(kek,blob);
+  }
+  /* 接手一份外部 DEK（登录成功后与服务器对齐），必要时就地建本地保险库 */
+  async function adopt(rawB64,pw){
+    var d=await crypto.subtle.importKey('raw',unb64(rawB64),{name:'AES-GCM'},true,['encrypt','decrypt']);
+    dek=d;
+    if(!meta&&pw){
+      var salt=rnd(16), iter=VAULT_ITER;
+      var kek=await kekFrom(pw,salt,iter);
+      var w=await sealKey(kek,rawB64);
+      meta={v:1,iter:iter,salt:b64(salt),wrapped:w,at:Date.now()};
+      await set('meta',meta);
+      await flush(true);
+      try{ localStorage.removeItem(KEY); }catch(e){}
+    }
+    return true;
+  }
+  async function sealText(text,aad){
+    if(!dek) throw new Error('locked');
+    return sealKey(dek,text,aad);
+  }
+  async function openText(rec,aad){
+    if(!dek) throw new Error('locked');
+    return openKey(dek,rec,aad);
+  }
+
   return {
     ok:ok, init:init, enabled:enabled, unlocked:unlocked, info:info,
-    enable:enable, unlock:unlock, flush:flush, queue:queue, lock:lock, disable:disable
+    enable:enable, unlock:unlock, flush:flush, queue:queue, lock:lock, disable:disable,
+    exportDek:exportDek, wrapWith:wrapWith, unwrapWith:unwrapWith, adopt:adopt,
+    sealText:sealText, openText:openText
+  };
+})();
+
+/* ---------- 1.3 · 账号与可选云同步（默认关闭，本地优先） ---------- */
+var Cloud=(function(){
+  var TKEY='lifetree.token', AKEY='lifetree.api', MKEY='lifetree.email';
+  var fetcher=null, me=null;
+  var CHUNK=45;
+
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ if(v==null||v==='') localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} }
+  function base(){
+    var b=lsGet(AKEY);
+    if(b) return String(b).replace(/\/+$/,'');
+    return location.protocol==='file:'?'http://127.0.0.1:8787':'';
+  }
+  function token(){ return lsGet(TKEY)||''; }
+  function ready(){ return !!token(); }
+  function emailOf(){ return lsGet(MKEY)||(me&&me.email)||''; }
+  function http(){ return fetcher||function(u,o){ return window.fetch(u,o); }; }
+
+  function wrapB64(w){ return btoa(JSON.stringify(w)); }
+  function unwrapB64(s){ return JSON.parse(atob(s)); }
+
+  async function req(path,opt){
+    opt=opt||{};
+    var headers={'content-type':'application/json'};
+    if(token()) headers.authorization='Bearer '+token();
+    var res=await http()(base()+path,{method:opt.method||'GET',headers:headers,body:opt.body?JSON.stringify(opt.body):undefined});
+    var data=null;
+    try{ data=await res.json(); }catch(e){ data=null; }
+    if(!res.ok){
+      var er=new Error((data&&data.error&&data.error.message)||('HTTP '+res.status));
+      er.status=res.status; er.code=data&&data.error&&data.error.code; er.data=data;
+      throw er;
+    }
+    return data||{};
+  }
+
+  function newRecoveryCode(){
+    var a=new Uint8Array(10), s='', AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    crypto.getRandomValues(a);
+    for(var i=0;i<a.length;i++) s+=AB[a[i]%32];
+    return s.slice(0,5)+'-'+s.slice(5);
+  }
+
+  async function ensureDek(pw){
+    if(Vault.unlocked()) return Vault.exportDek();
+    if(!Vault.enabled()){ await Vault.enable(pw); return Vault.exportDek(); }
+    await Vault.unlock(pw);
+    return Vault.exportDek();
+  }
+
+  /* 首次在该账号上建立密钥：把本机 DEK 用「账号口令」和「恢复码」各包一份传上去 */
+  async function uploadKeys(pw){
+    await ensureDek(pw);
+    var w=await Vault.wrapWith(pw);
+    var code=newRecoveryCode();
+    var rw=await Vault.wrapWith(code);
+    await req('/api/auth/bootstrap',{method:'POST',body:{
+      kdf_salt:w.salt,
+      kdf_params:{alg:'pbkdf2-sha256',iter:w.iter},
+      key_blob:wrapB64(w.blob),
+      recovery_salt:rw.salt,
+      recovery_blob:wrapB64(rw.blob)
+    }});
+    return code;
+  }
+
+  async function register(email,pw){
+    var r=await req('/api/auth/register',{method:'POST',body:{email:email,password:pw}});
+    lsSet(TKEY,r.token); lsSet(MKEY,(r.user&&r.user.email)||email);
+    me=r.user||null;
+    var code=null;
+    if(r.needKeys) code=await uploadKeys(pw);
+    return {code:code,user:me};
+  }
+
+  async function login(email,pw){
+    var r=await req('/api/auth/login',{method:'POST',body:{email:email,password:pw}});
+    lsSet(TKEY,r.token); lsSet(MKEY,(r.user&&r.user.email)||email);
+    me=r.user||null;
+    var code=null;
+    if(r.needKeys){ code=await uploadKeys(pw); }
+    else{
+      var k=await req('/api/keys');
+      var raw=await Vault.unwrapWith(pw,k.kdf_salt,(k.kdf_params&&k.kdf_params.iter)||VAULT_ITER,unwrapB64(k.key_blob));
+      await Vault.adopt(raw,pw);
+    }
+    return {code:code,user:me};
+  }
+
+  function logout(){ lsSet(TKEY,''); lsSet(MKEY,''); me=null; if(state) state.syncOn=false; save(); }
+
+  async function refresh(){
+    if(!ready()) return null;
+    try{ var r=await req('/api/auth/me'); me=r.user||null; return me; }
+    catch(e){ if(e.status===401){ lsSet(TKEY,''); me=null; } return null; }
+  }
+
+  function encItem(kind,id,obj){
+    return Vault.sealText(JSON.stringify(obj),'lifetree.item.v1|'+kind+'|'+id)
+      .then(function(w){ return btoa(JSON.stringify(w)); });
+  }
+  function decItem(kind,id,b64){
+    return Vault.openText(unwrapB64(b64),'lifetree.item.v1|'+kind+'|'+id)
+      .then(function(txt){ return JSON.parse(txt); });
+  }
+  function chunk(arr,n){
+    var out=[]; for(var i=0;i<arr.length;i+=n) out.push(arr.slice(i,i+n));
+    return out;
+  }
+  function numOrNull(v){ var n=Number(v); return Number.isFinite(n)?n:null; }
+
+  async function push(){
+    if(!Vault.unlocked()) throw new Error('locked');
+    var recs=[], dias=[], decs=[], tras=[];
+    var i, r;
+    for(i=0;i<state.records.length;i++){
+      r=state.records[i];
+      recs.push({
+        id:r.id, ts:r.ts,
+        enc:await encItem('records',r.id,{mood:r.mood||'',note:r.note||'',food:r.food||'',sleep:r.sleep||'',body:r.body||''}),
+        cx:numOrNull(r.cx), cy:numOrNull(r.cy), cr:numOrNull(r.cr), cs:numOrNull(r.cs),
+        updated_at:r.u||r.ts
+      });
+    }
+    for(i=0;i<state.diaries.length;i++){
+      r=state.diaries[i];
+      dias.push({
+        id:r.id, ts:r.ts, state:r.state||'open',
+        enc:await encItem('diaries',r.id,{text:r.text||'',mood:r.mood||''}),
+        lx:numOrNull(r.lx), ly:numOrNull(r.ly),
+        updated_at:r.u||r.ts
+      });
+    }
+    for(i=0;i<state.decos.length;i++){
+      r=state.decos[i];
+      decs.push({id:r.id,type:r.type,x:numOrNull(r.x)||0,y:numOrNull(r.y)||0,s:numOrNull(r.s)||1,r:numOrNull(r.r)||0,updated_at:r.u||Date.now()});
+    }
+    for(i=0;i<state.trash.length;i++){
+      r=state.trash[i];
+      tras.push({
+        id:r.id, kind:r.kind, from_table:r.table==='diaries'?'diaries':'records',
+        deleted_at:r.deletedAt, moved_at:r.movedAt,
+        data_enc:await encItem('trash',r.id,r.data||{}),
+        updated_at:r.u||r.movedAt||r.deletedAt
+      });
+    }
+
+    var counts={records:0,diaries:0,decos:0,trash:0};
+    var n=Math.max(chunk(recs,CHUNK).length,chunk(dias,CHUNK).length,chunk(decs,CHUNK).length,chunk(tras,CHUNK).length,1);
+    var optsEnc=null;
+    try{ var ow=await Vault.sealText(JSON.stringify(state.opts||{}),'lifetree.opts.v1'); optsEnc=wrapB64(ow); }catch(e){}
+    for(i=0;i<n;i++){
+      var body={
+        records:chunk(recs,CHUNK)[i]||[],
+        diaries:chunk(dias,CHUNK)[i]||[],
+        decos:chunk(decs,CHUNK)[i]||[],
+        trash:chunk(tras,CHUNK)[i]||[]
+      };
+      if(i===0 && optsEnc){
+        body.state={
+          points:state.points, sound:state.sound!==false, scene:state.scene||'day',
+          deco_log:state.decoLog||{date:'',pts:0}, opts_enc:optsEnc,
+          sync_on:state.syncOn===true, updated_at:state.u||Date.now()
+        };
+      }
+      var res=await req('/api/sync',{method:'POST',body:body});
+      counts.records+=res.applied.records; counts.diaries+=res.applied.diaries;
+      counts.decos+=res.applied.decos; counts.trash+=res.applied.trash;
+    }
+    return counts;
+  }
+
+  async function pull(){
+    var data=await req('/api/sync');
+    var added={records:0,diaries:0,decos:0,trash:0};
+    var has=function(arr,id){ for(var i=0;i<arr.length;i++) if(arr[i].id===id) return true; return false; };
+    var i,it,o;
+    for(i=0;i<(data.records||[]).length;i++){
+      it=data.records[i];
+      if(has(state.records,it.id)) continue;
+      try{ o=await decItem('records',it.id,it.enc); }catch(e){ continue; }
+      state.records.push({id:it.id,ts:it.ts,mood:o.mood,note:o.note,food:o.food,sleep:o.sleep,body:o.body,
+        cx:it.cx,cy:it.cy,cr:it.cr,cs:it.cs,u:it.updated_at});
+      added.records++;
+    }
+    for(i=0;i<(data.diaries||[]).length;i++){
+      it=data.diaries[i];
+      if(has(state.diaries,it.id)) continue;
+      try{ o=await decItem('diaries',it.id,it.enc); }catch(e){ continue; }
+      state.diaries.push({id:it.id,ts:it.ts,text:o.text,mood:o.mood,state:it.state,lx:it.lx,ly:it.ly,u:it.updated_at});
+      added.diaries++;
+    }
+    for(i=0;i<(data.decos||[]).length;i++){
+      it=data.decos[i];
+      if(has(state.decos,it.id)) continue;
+      state.decos.push({id:it.id,type:it.type,x:it.x,y:it.y,s:it.s,r:it.r,u:it.updated_at});
+      added.decos++;
+    }
+    for(i=0;i<(data.trash||[]).length;i++){
+      it=data.trash[i];
+      if(has(state.trash,it.id)) continue;
+      try{ o=await decItem('trash',it.id,it.data_enc); }catch(e){ continue; }
+      state.trash.push({id:it.id,kind:it.kind,table:it.from_table,deletedAt:it.deleted_at,movedAt:it.moved_at,data:o,u:it.updated_at});
+      added.trash++;
+    }
+    var total=added.records+added.diaries+added.decos+added.trash;
+    if(total){
+      state.records.sort(function(a,b){return a.ts-b.ts;});
+      state.diaries.sort(function(a,b){return a.ts-b.ts;});
+      save();
+      try{ renderAll(true); }catch(e){}
+    }
+    return added;
+  }
+
+  async function sync(){
+    if(!ready()) throw new Error('nologin');
+    if(!Vault.unlocked()) throw new Error('locked');
+    var pulled=await pull();
+    var pushed=await push();
+    return {pulled:pulled,pushed:pushed,at:Date.now()};
+  }
+
+  return {
+    base:base, ready:ready, token:token, email:emailOf, refresh:refresh,
+    register:register, login:login, logout:logout,
+    push:push, pull:pull, sync:sync,
+    /* 测试与自检用 */
+    setFetch:function(f){ fetcher=f; },
+    setBase:function(v){ lsSet(AKEY,v); },
+    reset:function(){ lsSet(TKEY,''); lsSet(MKEY,''); me=null; }
   };
 })();
 
@@ -1173,7 +1459,9 @@ function normalizeStore(o){
     sound:src.sound!==false,
     scene:(src.scene==='sunrise'||src.scene==='sunset')?src.scene:'day',
     decoLog:(src.decoLog&&src.decoLog.date)?src.decoLog:{date:'',pts:0},
-    opts:sanitizeOpts(src.opts)
+    opts:sanitizeOpts(src.opts),
+    u:Number(src.u)||0,
+    syncOn:src.syncOn===true
   };
 }
 
@@ -1190,6 +1478,7 @@ function load(){
 }
 var saveWarned=false, storageWarnPending=false;
 function save(){
+  state.u=Date.now();                            /* 改动时间戳，同步时用它判新旧 */
   if(Vault.enabled()){ Vault.queue(); return; }   /* 开了保险库就只写密文 */
   try{ localStorage.setItem(KEY,JSON.stringify(state)); }
   catch(e){
@@ -3788,6 +4077,7 @@ function start(){
   renderAll(true);
   window.addEventListener('resize',function(){ fitCanvas(); placeCards(); });
   syncVaultBtn();
+  syncCloudBtn();
   requestAnimationFrame(function(){ document.body.classList.add('ready'); });
 }
 
@@ -3892,8 +4182,115 @@ function openVaultPanel(){
   };
 }
 
-if($('#vaultBtn')) $('#vaultBtn').onclick=openVaultPanel;
-if(lockGo) lockGo.onclick=unlockTry;
+/* ---------- 1.4 · 账号面板 ---------- */
+function syncCloudBtn(){
+  var b=$('#cloudBtn'); if(!b) return;
+  b.classList.toggle('on',Cloud.ready());
+  b.title=Cloud.ready()?('已登录 '+Cloud.email()):'登录后可同步';
+}
+
+function showRecoveryCode(code){
+  openModal(
+    '<div class="modal-head"><div><h3>把这串恢复码抄下来</h3><p>只显示这一次，之后不再出现</p></div><button class="modal-x" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<p class="recovery-code">'+esc(code)+'</p>'+
+      '<p class="vault-tip">忘记口令时用它换一把新的；丢了就再也打不开这份数据。</p>'+
+      '<button class="btn primary" data-x>我记下了</button>'+
+    '</div>'
+  );
+}
+
+function openCloudPanel(){
+  var msg=function(t){ var m=$('#cMsg'); if(m) m.textContent=t; };
+  if(!Cloud.ready()){
+    openModal(
+      '<div class="modal-head"><div><h3>连上你的账号</h3><p>不登录也能用；登录后才谈得上跨设备</p></div><button class="modal-x" data-x>×</button></div>'+
+      '<div class="vault-body">'+
+        '<label class="field"><span class="label">邮箱</span><input type="email" id="cEmail" autocomplete="email" placeholder="you@example.com"></label>'+
+        '<label class="field"><span class="label">口令（至少 8 位，同时用来加密本机数据）</span><input type="password" id="cPw" autocomplete="current-password"></label>'+
+        '<div class="cloud-row"><button class="btn primary" id="cLogin">登录</button><button class="btn" id="cReg">注册新账号</button></div>'+
+        '<p class="vault-tip" id="cMsg">服务器：'+esc(Cloud.base()||'同源')+'</p>'+
+      '</div>'
+    );
+    var read=function(){
+      var e=$('#cEmail').value.trim(), p=$('#cPw').value;
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){ msg('邮箱看起来不对'); return null; }
+      if(p.length<8){ msg('口令至少 8 位'); return null; }
+      return {email:e,pw:p};
+    };
+    var busy=function(on,word){
+      var a=$('#cLogin'), b=$('#cReg');
+      a.disabled=on; b.disabled=on;
+      if(on) msg(word);
+    };
+    $('#cLogin').onclick=function(){
+      var v=read(); if(!v) return;
+      busy(true,'正在登录…');
+      Cloud.login(v.email,v.pw).then(function(r){
+        busy(false,'');
+        syncCloudBtn(); state.syncOn=true; save();
+        if(r.code){ showRecoveryCode(r.code); return; }
+        closeModal(); toast('登录成功，同步已开');
+        refreshCloudSoon();
+      }).catch(function(e){
+        busy(false,'');
+        msg(e.code==='bad_credentials'||e.status===401?'邮箱或口令不对':('登录失败：'+(e.message||'')));
+      });
+    };
+    $('#cReg').onclick=function(){
+      var v=read(); if(!v) return;
+      busy(true,'正在注册…');
+      Cloud.register(v.email,v.pw).then(function(r){
+        busy(false,'');
+        syncCloudBtn(); state.syncOn=true; save();
+        if(r.code){ showRecoveryCode(r.code); return; }
+        closeModal(); toast('注册成功');
+      }).catch(function(e){
+        busy(false,'');
+        msg(e.code==='email_taken'?'这个邮箱已经注册过了':('注册失败：'+(e.message||'')));
+      });
+    };
+    return;
+  }
+
+  openModal(
+    '<div class="modal-head"><div><h3>云端同步</h3><p>'+esc(Cloud.email())+'</p></div><button class="modal-x" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<label class="crow"><input type="checkbox" id="cSync"'+(state.syncOn?' checked':'')+'><span>启用云同步（关掉就只留在本机）</span></label>'+
+      '<button class="btn primary" id="cNow">立即同步一次</button>'+
+      '<button class="btn" id="cOut">退出登录</button>'+
+      '<p class="vault-tip" id="cMsg">合并规则：两边都留，冲突以本机为准；正文在离开设备前就已经加密。</p>'+
+    '</div>'
+  );
+  $('#cSync').onchange=function(){
+    state.syncOn=this.checked; save();
+    toast(this.checked?'云同步已开':'云同步已关，数据只在本机');
+  };
+  $('#cNow').onclick=function(){
+    var btn=this; btn.disabled=true; btn.textContent='同步中…';
+    Cloud.sync().then(function(r){
+      btn.disabled=false; btn.textContent='立即同步一次';
+      var p=r.pulled, q=r.pushed;
+      msg('拉回 '+(p.records+p.diaries+p.decos+p.trash)+' 条，上传 '+q.records+' 条记录 / '+q.diaries+' 篇日记');
+      toast('同步完成');
+    }).catch(function(e){
+      btn.disabled=false; btn.textContent='立即同步一次';
+      var m=e&&e.message;
+      msg(m==='locked'?'先解锁本地加密再同步':(m==='nologin'?'请先登录':'同步失败：'+(m||'')));
+    });
+  };
+  $('#cOut').onclick=function(){
+    Cloud.logout(); syncCloudBtn(); closeModal(); toast('已退出登录');
+  };
+}
+
+function refreshCloudSoon(){
+  if(!Cloud.ready()) return;
+  Cloud.refresh().then(function(u){ syncCloudBtn(); if(u&&state.syncOn){ Cloud.sync().catch(function(){}); } }).catch(function(){});
+}
+
+if($('#cloudBtn')) $('#cloudBtn').onclick=openCloudPanel;
+if($('#vaultBtn')) $('#vaultBtn').onclick=openVaultPanel;if(lockGo) lockGo.onclick=unlockTry;
 if(lockPass) lockPass.addEventListener('keydown',function(e){ if(e.key==='Enter') unlockTry(); });
 
 /* 给测试与外部脚本一个只读入口，正常使用不需要碰它 */
@@ -3905,7 +4302,15 @@ window.__vault={
   unlock:function(pw){ return Vault.unlock(pw); },
   disable:function(pw){ return Vault.disable(pw); },
   flush:function(){ return Vault.flush(true); },
+  sealText:function(t,aad){ return Vault.sealText(t,aad); },
   info:function(){ return Vault.info(); }
+};
+
+window.__cloud={
+  base:Cloud.base, ready:Cloud.ready, email:Cloud.email, refresh:Cloud.refresh,
+  register:Cloud.register, login:Cloud.login, logout:Cloud.logout,
+  push:Cloud.push, pull:Cloud.pull, sync:Cloud.sync,
+  setFetch:Cloud.setFetch, setBase:Cloud.setBase, reset:Cloud.reset
 };
 
 boot();
