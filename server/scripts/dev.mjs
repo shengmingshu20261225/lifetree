@@ -14,6 +14,14 @@ const publicDir = path.join(here, '..', 'public');
 const port = Number(process.env.PORT || 8787);
 const host = process.env.HOST || '0.0.0.0';
 
+/* 本地开发没配 JWT_SECRET 时自动生成一个，省得注册登录莫名 500；
+   生产环境（Vercel）必须由环境变量提供，这里不兜底 */
+if (!process.env.JWT_SECRET && process.env.NODE_ENV !== 'production') {
+  const { randomBytes } = await import('node:crypto');
+  process.env.JWT_SECRET = randomBytes(32).toString('base64url');
+  console.log('本地开发：已临时生成 JWT_SECRET（重启服务后需要重新登录，数据不受影响）');
+}
+
 /* 没有 DATABASE_URL 时用本地 PGlite 文件库，保证 npm run dev 就能跑通 */
 if (!process.env.DATABASE_URL) {
   const { PGlite } = await import('@electric-sql/pglite');
