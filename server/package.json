@@ -1,0 +1,19 @@
+{
+  "name": "lifetree-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "生命树后端：认证、密钥材料、加密同步、回收站清理（Vercel Functions 兼容，本地可跑）",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test test/",
+    "schema:local": "node scripts/schema.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}

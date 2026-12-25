@@ -7,3 +7,9 @@ desktop.ini
 ~$*
 # 下载/截图类临时图片，不进仓库
 *.png
+
+# 后端依赖、本地数据库与环境变量
+server/node_modules/
+server/.localdb/
+server/.env
+.env
