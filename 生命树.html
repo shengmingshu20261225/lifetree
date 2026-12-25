@@ -1491,7 +1491,11 @@ function load(){
 var saveWarned=false, storageWarnPending=false;
 function save(){
   state.u=Date.now();                            /* 改动时间戳，同步时用它判新旧 */
-  if(Vault.enabled()){ Vault.queue(); return; }   /* 开了保险库就只写密文 */
+  if(Vault.enabled()){                           /* 开了保险库就只写密文 */
+    try{ Vault.queue(); }
+    catch(e){ __report('save/vault',e); }
+    return;
+  }
   try{ localStorage.setItem(KEY,JSON.stringify(state)); }
   catch(e){
     if(!saveWarned){ saveWarned=true; console.warn('本地保存失败',e); }
@@ -2867,25 +2871,39 @@ $('#diaryForm').addEventListener('submit',function(e){
   say('写完了，收进树洞里 +'+PTS.diary);
 });
 
-$('#diaryList').addEventListener('click',function(e){
-  var b=e.target.closest('[data-act]'); if(!b) return;
+/* 树洞卡片的动作：挂在 document 上做委托，父容器怎么重排都不会失效；
+   每一步出错都会提示出来，而不是静默什么都不发生 */
+function onDiaryAct(e){
+  var b=e.target&&e.target.closest?e.target.closest('.dacts [data-act]'):null;
+  if(!b||!b.closest('#diaryList')) return;
   var host=b.closest('.ditem'); if(!host) return;
-  var d=state.diaries.filter(function(x){return x.id===host.dataset.id;})[0]; if(!d) return;
+  var id=host.dataset.id;
+  var d=state.diaries.filter(function(x){return x.id===id;})[0];
+  if(!d){ toast('这一篇已经不在了，刷新一下列表'); renderDiaryList(); return; }
   var act=b.dataset.act;
 
   if(act==='fold'){ d.state=(d.state==='folded')?'open':'folded'; save(); renderDiaryList(); Sound.soft(); return; }
   if(act==='bury'){ buryDiary(d); return; }
-  if(act==='dig'){ d.state='folded'; save(); renderDiaryList(); Sound.soft(); toast('挖出来了'); return; }
+  if(act==='dig'){
+    d.state='folded'; save(); renderDiaryList(); Sound.soft();
+    toast('挖出来了，回到地面的落叶里');
+    return;
+  }
   if(act==='del'){
     askConfirm('真的要删掉这一篇吗？<br>生命值会减少 5 点。删掉的会在回收站放 30 天，想留还能捡回来。','删掉').then(function(ok){
       if(!ok) return;
-      moveToTrash('diary',d,'diaries');
-      state.diaries=state.diaries.filter(function(x){return x.id!==d.id;});
-      addPoints(PTS.delDiary,true); save();
-      renderDiaryList(); renderTrash();
-      say('删掉了 '+PTS.delDiary+'，30 天内能捡回');
+      try{
+        moveToTrash('diary',d,'diaries');
+        state.diaries=state.diaries.filter(function(x){return x.id!==d.id;});
+        addPoints(PTS.delDiary,true); save();
+        renderDiaryList(); renderTrash();
+        say('删掉了 '+PTS.delDiary+'，30 天内能捡回');
+      }catch(err){ __report('diary/del',err); }
     });
   }
+}
+document.addEventListener('click',function(e){
+  try{ onDiaryAct(e); }catch(err){ __report('diary',err); }
 });
 
 $$('.tab').forEach(function(t){
@@ -4098,6 +4116,51 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },2400);
 }
+
+/* ==================== 错误可见化 ====================
+   以前某个按钮的处理里抛了异常，界面上什么都不会发生，看起来就是"点了没反应"。
+   这里把所有未捕获异常和未处理的 Promise 拒绝都记下来并提示出来。 */
+var __errs=[];
+function __report(where,err){
+  var msg=(err&&(err.message||(err.reason&&err.reason.message)))||String(err||'未知错误');
+  try{ __errs.push({t:Date.now(),where:where,msg:msg}); if(__errs.length>8) __errs.shift(); }catch(e){}
+  try{ console.warn('[生命树]',where,err); }catch(e){}
+  try{ toast('刚才那步出错了：'+msg); }catch(e){}
+}
+window.addEventListener('error',function(e){
+  if(e&&e.message) __report('window',e.error||e.message);
+});
+window.addEventListener('unhandledrejection',function(e){
+  __report('promise',e&&e.reason);
+});
+window.__report=__report;
+window.__errs=__errs;
+
+/* 一键自检：界面点不动时在控制台执行 __diag() */
+window.__diag=function(){
+  var out={url:location.href,vw:innerWidth,vh:innerHeight,dpr:devicePixelRatio};
+  try{ out.vault={enabled:Vault.enabled(),unlocked:Vault.unlocked(),ok:(typeof Vault.ok==='function'?Vault.ok():null)}; }catch(e){ out.vault='ERR:'+e.message; }
+  try{ out.cloud={api:(typeof Cloud!=='undefined'&&Cloud.base)?Cloud.base():null,logged:!!localStorage.getItem('lifetree.token')}; }catch(e){ out.cloud='ERR:'+e.message; }
+  try{ out.store={records:state.records.length,diaries:state.diaries.length,decos:state.decos.length,trash:(state.trash||[]).length,points:state.points}; }catch(e){ out.store='ERR:'+e.message; }
+  try{ out.panels=[].slice.call(document.querySelectorAll('.panel.open')).map(function(p){return p.id;}); }catch(e){}
+  try{
+    out.blockers=[].slice.call(document.querySelectorAll('body *')).filter(function(el){
+      var s=getComputedStyle(el);
+      if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity||'1')<0.02) return false;
+      if(s.pointerEvents==='none') return false;
+      if(s.position!=='fixed'&&s.position!=='absolute') return false;
+      var r=el.getBoundingClientRect();
+      return r.width>=innerWidth*0.5&&r.height>=innerHeight*0.5;
+    }).map(function(el){
+      var s=getComputedStyle(el),r=el.getBoundingClientRect();
+      return el.tagName+(el.id?'#'+el.id:'')+(el.className&&el.className.toString?('.'+el.className.toString().split(' ').join('.')):'')+
+        ' z='+s.zIndex+' pe='+s.pointerEvents+' op='+s.opacity+' '+Math.round(r.width)+'x'+Math.round(r.height);
+    });
+  }catch(e){}
+  out.errors=__errs.slice(-5);
+  try{ console.table(out.blockers); }catch(e){}
+  return out;
+};
 
 function askConfirm(html,okLabel){
   return new Promise(function(resolve){
