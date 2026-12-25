@@ -124,6 +124,24 @@ test('S7-4 注销后数据真的没了：users 与各表一并清空，登录也
   assert.equal(relogin.status, 401, '注销后还能读数据');
 });
 
+test('S7-6 跨域放行规则：本机来源默认通过，file:// 需要显式开关', async () => {
+  const { applyCors } = await import('../api/_lib/http.js');
+  const mk = (origin) => {
+    const res = mockRes();
+    applyCors(mockReq({ headers: { origin } }), res);
+    return res.headers['access-control-allow-origin'];
+  };
+  assert.equal(mk('http://127.0.0.1:8787'), 'http://127.0.0.1:8787', '本机来源应放行');
+  assert.equal(mk('https://evil.example'), undefined, '陌生来源不该放行');
+  assert.equal(mk('null'), undefined, 'file:// 默认不该放行');
+  process.env.ALLOW_FILE_ORIGIN = '1';
+  try {
+    assert.equal(mk('null'), 'null', '打开开关后 file:// 才放行');
+  } finally {
+    delete process.env.ALLOW_FILE_ORIGIN;
+  }
+});
+
 test('S7-5 注销只删自己：另一个账号的数据完好', async () => {
   const a = await newUser('10.2.5.1');
   const b = await newUser('10.2.5.2');

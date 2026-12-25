@@ -63,7 +63,10 @@ export function clientIp(req) {
 export function applyCors(req, res) {
   const origin = (req.headers && req.headers.origin) || '';
   if (!origin) return;
-  const allow = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || process.env.ALLOWED_ORIGIN === origin;
+  const allow = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    || process.env.ALLOWED_ORIGIN === origin
+    /* 直接用 file:// 打开 生命树.html 时 Origin 是字符串 "null"，本地联调需显式打开开关 */
+    || (origin === 'null' && process.env.ALLOW_FILE_ORIGIN === '1');
   if (allow) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
