@@ -11,6 +11,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const apiDir = path.join(here, '..', 'api');
 const publicDir = path.join(here, '..', 'public');
+
+/* 自动读取 server/.env（Node 22+），有 .env 就按里面的配置走，特别是 DATABASE_URL */
+try {
+  const envPath = path.join(here, '..', '.env');
+  if (fs.existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+    console.log('已读取 server/.env');
+  }
+} catch (e) {
+  console.log('读取 .env 失败，忽略：' + (e && e.message));
+}
+
 const port = Number(process.env.PORT || 8787);
 const host = process.env.HOST || '0.0.0.0';
 
