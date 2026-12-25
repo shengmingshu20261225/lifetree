@@ -4207,11 +4207,34 @@ function unlockTry(){
 function syncVaultBtn(){
   var b=$('#vaultBtn'); if(!b) return;
   b.classList.toggle('on',Vault.enabled());
+  if(!Vault.ok()){ b.title=insecureHint()||'这个浏览器不支持加密'; return; }
   b.title=Vault.enabled()?'加密已开启':'开启本地加密';
 }
 
+/* 浏览器只对「安全上下文」开放 WebCrypto：https、localhost、file:// 都算，
+   但 http://192.168.x.x 这种局域网地址不算——这时加密与账号功能不可用 */
+function insecureHint(){
+  var h=location.hostname||'';
+  var local=/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(h);
+  if(location.protocol==='https:'||location.protocol==='file:'||local) return '';
+  return '当前是 http 局域网地址，浏览器不开放加密能力；在自己电脑上用 http://localhost:'+(location.port||8787)+' 打开就能上锁';
+}
+
+function openInsecurePanel(){
+  openModal(
+    '<div class="modal-head"><div><h3>这个地址用不了加密</h3><p>不是程序的问题，是浏览器的安全规则</p></div><button class="modal-x" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<p class="vault-tip">浏览器只在「安全上下文」里开放加密接口：<b>https</b>、<b>localhost</b>、<b>本地文件</b> 都算，'+
+      '但 <b>http://局域网IP</b> 不算，所以在这台机器的地址上无法上锁、也无法登录账号。</p>'+
+      '<p class="vault-tip">想让手机上也能用加密：把服务放到 https 域名下（需要公网，目前网络打不开）。'+
+      '局域网演示时，记录、树洞、装扮、解压角这些功能都照常可用，只是数据以明文存在这台手机的浏览器里。</p>'+
+      '<button class="btn primary" data-x>知道了</button>'+
+    '</div>'
+  );
+}
+
 function openVaultPanel(){
-  if(!Vault.ok()){ toast('这个浏览器不支持加密存储'); return; }
+  if(!Vault.ok()){ toast(insecureHint()||'这个浏览器不支持加密存储'); return; }
   if(!Vault.enabled()){
     openModal(
       '<div class="modal-head"><div><h3>给这棵树上一把锁</h3><p>开启后本机只留密文，每次打开要输口令</p></div><button class="modal-x" data-x>×</button></div>'+
@@ -4281,6 +4304,7 @@ function showRecoveryCode(code){
 
 function openCloudPanel(){
   var msg=function(t){ var m=$('#cMsg'); if(m) m.textContent=t; };
+  if(!Vault.ok()){ openInsecurePanel(); return; }
   if(!Cloud.ready()){
     openModal(
       '<div class="modal-head"><div><h3>连上你的账号</h3><p>不登录也能用；登录后才谈得上跨设备</p></div><button class="modal-x" data-x>×</button></div>'+
