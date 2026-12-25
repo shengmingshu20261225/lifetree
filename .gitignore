@@ -13,3 +13,5 @@ server/node_modules/
 server/.localdb/
 server/.env
 .env
+tools/
+凭证清单.txt
