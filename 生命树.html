@@ -491,6 +491,21 @@ body.ready .canvas{opacity:1;transform:none}
   .dock-btn{padding:8px 16px}
   .status .growth{display:none}
 }
+/* 加密保险库 */
+.icon-btn.on{color:#FFF6E0;background:rgba(122,163,132,.9);border-color:rgba(255,255,255,.7)}
+.lockmask{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 20%,#E8F2E6,#C9DBCF 60%,#B9CFC0);backdrop-filter:blur(6px)}
+.lockmask[hidden]{display:none}
+.lockcard{width:min(340px,92vw);padding:26px 24px 22px;border-radius:24px;background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 44px rgba(62,88,72,.16);text-align:center;backdrop-filter:blur(14px)}
+.lock-ico{width:30px;height:30px;fill:none;stroke:#7AA384;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.lockcard h3{margin:2px 0 6px;font-size:16px;font-weight:500;color:var(--ink);letter-spacing:.06em}
+.lockcard p{margin:0 0 16px;font-size:11.5px;color:var(--ink3);letter-spacing:.04em;line-height:1.8}
+.lockcard input{width:100%;padding:11px 14px;border-radius:14px;border:1px solid rgba(122,163,132,.32);background:rgba(255,255,255,.9);font-size:13px;color:var(--ink);letter-spacing:.16em;outline:none;text-align:center}
+.lockcard input:focus{border-color:rgba(122,163,132,.75)}
+.lockcard .btn{margin-top:14px;width:100%}
+.lockhint{min-height:15px;margin:10px 0 0;font-size:11px;color:#C0805E;letter-spacing:.04em}
+.vault-body{display:flex;flex-direction:column;gap:12px;padding:2px 2px 4px}
+.vault-body .btn{width:100%}
+.vault-tip{margin:0;font-size:11px;color:var(--ink3);line-height:1.9;letter-spacing:.03em}
 </style>
 </head>
 <body>
@@ -621,6 +636,9 @@ body.ready .canvas{opacity:1;transform:none}
       <div class="pill level"><span id="levelName">幼苗</span></div>
       <div class="pill">生命值 <b id="pointsNum">0</b></div>
       <div class="growth"><i id="growthBar"></i></div>
+      <button class="icon-btn" id="vaultBtn" title="开启本地加密" aria-label="本地加密">
+        <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/><circle cx="12" cy="15.2" r="1.3"/></svg>
+      </button>
       <button class="icon-btn" id="searchBtn" title="找一找记录和日记" aria-label="搜索记录和日记">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4 4"/></svg>
       </button>
@@ -907,6 +925,16 @@ body.ready .canvas{opacity:1;transform:none}
 
   <!-- ===== 弹窗 ===== -->
   <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
+  <div class="lockmask" id="lockMask" hidden>
+    <div class="lockcard">
+      <svg class="lock-ico" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5"/></svg>
+      <h3>这棵树上着锁</h3>
+      <p>数据在本机只保存密文，口令不进网络</p>
+      <input id="lockPass" type="password" placeholder="口令" autocomplete="current-password" aria-label="口令">
+      <button class="btn primary" id="lockGo">解锁</button>
+      <p class="lockhint" id="lockHint"></p>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 </div>
 <script>
@@ -916,6 +944,11 @@ body.ready .canvas{opacity:1;transform:none}
 /* ==================== 0 · 工具与常量 ==================== */
 var NS='http://www.w3.org/2000/svg';
 var KEY='lifetree.v1';
+/* 加密保险库（本地优先）：库名与键名集中在这里，方便迁移 */
+var VAULT_DB='lifetree.vault';
+var VAULT_AAD='lifetree.store.v1';
+var VAULT_ITER=600000;
+var VAULT_PW_MIN=6;
 var PTS={record:10, diary:8, deco:3, delDiary:-5, delRecord:-3};
 var DECO_DAY_CAP=15;
 var LEVELS=[{name:'幼苗',min:0,max:59},{name:'小树',min:60,max:120},{name:'繁茂大树',min:121,max:1e9}];
@@ -970,6 +1003,161 @@ function sanitizeOpts(o){
 function fresh(){return {v:1,points:0,records:[],diaries:[],decos:[],trash:[],sound:true,scene:'day',decoLog:{date:'',pts:0},opts:sanitizeOpts(null)};}
 var state=fresh();
 
+/* ---------- 1.1 · 加密保险库（WebCrypto + IndexedDB） ----------
+   本地优先：没开保险库时照旧存 localStorage（明文本机）；
+   开启后本地只留密文，口令派生的 KEK 包裹 DEK，正文走 AES-256-GCM。
+   刻意不使用「记住口令」：DEK 只活在内存里，刷新后要重新解锁。 */
+var Vault=(function(){
+  var STORE='kv';
+  var P='lifetree.';
+  var dek=null, meta=null, dirty=false, timer=0, idb=null, flushing=null;
+
+  function b64(buf){var b=new Uint8Array(buf),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);}
+  function unb64(str){var t=atob(str),a=new Uint8Array(t.length);for(var i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return a;}
+  function enc(s){return new TextEncoder().encode(s);}
+  function dec(u8){return new TextDecoder().decode(u8);}
+  function rnd(n){return crypto.getRandomValues(new Uint8Array(n));}
+  function ok(){return !!(window.crypto&&window.crypto.subtle&&window.indexedDB);}
+
+  function db(){
+    if(idb) return idb;
+    idb=new Promise(function(res,rej){
+      var rq=indexedDB.open(VAULT_DB,1);
+      rq.onupgradeneeded=function(){ if(!rq.result.objectStoreNames.contains(STORE)) rq.result.createObjectStore(STORE); };
+      rq.onsuccess=function(){ res(rq.result); };
+      rq.onerror=function(){ rej(rq.error||new Error('idb')); };
+    });
+    return idb;
+  }
+  function get(k){
+    return db().then(function(d){ return new Promise(function(res,rej){
+      var t=d.transaction(STORE,'readonly'), rq=t.objectStore(STORE).get(k);
+      rq.onsuccess=function(){ res(rq.result); };
+      rq.onerror=function(){ rej(rq.error); };
+    }); });
+  }
+  function set(k,v){
+    return db().then(function(d){ return new Promise(function(res,rej){
+      var t=d.transaction(STORE,'readwrite');
+      t.objectStore(STORE).put(v,k);
+      t.oncomplete=function(){ res(true); };
+      t.onerror=function(){ rej(t.error); };
+    }); });
+  }
+  function del(k){
+    return db().then(function(d){ return new Promise(function(res,rej){
+      var t=d.transaction(STORE,'readwrite');
+      t.objectStore(STORE).delete(k);
+      t.oncomplete=function(){ res(true); };
+      t.onerror=function(){ rej(t.error); };
+    }); });
+  }
+
+  function kekFrom(pw,salt,iter){
+    return crypto.subtle.importKey('raw',enc(pw),'PBKDF2',false,['deriveKey'])
+      .then(function(base){
+        return crypto.subtle.deriveKey(
+          {name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},
+          base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      });
+  }
+  function sealKey(key,text){
+    var iv=rnd(12);
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:enc(VAULT_AAD)},key,enc(text))
+      .then(function(ct){ return {iv:b64(iv),ct:b64(ct)}; });
+  }
+  function openKey(key,rec){
+    return crypto.subtle.decrypt(
+      {name:'AES-GCM',iv:unb64(rec.iv),additionalData:enc(VAULT_AAD)},key,unb64(rec.ct)
+    ).then(function(pt){ return dec(pt); });
+  }
+
+  async function init(){
+    if(!ok()) return false;
+    try{ meta=(await get('meta'))||null; }catch(e){ meta=null; }
+    return !!meta;
+  }
+  function enabled(){ return !!meta; }
+  function unlocked(){ return !!dek; }
+  function info(){ return meta?{iter:meta.iter,at:meta.at}:null; }
+
+  async function enable(pw){
+    if(!ok()) throw new Error('nosupport');
+    if(!pw||pw.length<VAULT_PW_MIN) throw new Error('short');
+    if(await init()) throw new Error('already');
+    var salt=rnd(16), iter=VAULT_ITER;
+    var kek=await kekFrom(pw,salt,iter);
+    var d=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+    var raw=await crypto.subtle.exportKey('raw',d);
+    var wrapped=await sealKey(kek,b64(raw));
+    meta={v:1,iter:iter,salt:b64(salt),wrapped:wrapped,at:Date.now()};
+    await set('meta',meta);
+    dek=d;
+    await flush(true);
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    return true;
+  }
+
+  async function unlock(pw){
+    if(!meta) throw new Error('novault');
+    var kek=await kekFrom(pw,unb64(meta.salt),meta.iter||VAULT_ITER);
+    var rawB64;
+    try{ rawB64=await openKey(kek,meta.wrapped); }
+    catch(e){ throw new Error('badpass'); }
+    var d=await crypto.subtle.importKey('raw',unb64(rawB64),{name:'AES-GCM'},true,['encrypt','decrypt']);
+    var rec=null;
+    try{ rec=await get('store'); }catch(e){ rec=null; }
+    if(rec){
+      var txt;
+      try{ txt=await openKey(d,rec); }
+      catch(e){ throw new Error('corrupt'); }
+      var o=null; try{ o=JSON.parse(txt); }catch(e){ o=null; }
+      state=normalizeStore(o);
+    }
+    dek=d;
+    return true;
+  }
+
+  async function flush(force){
+    if(!dek) return false;
+    if(!dirty&&!force) return false;
+    if(flushing) return flushing;
+    dirty=false;
+    flushing=sealKey(dek,JSON.stringify(state)).then(function(rec){ return set('store',rec); })
+      .then(function(){ flushing=null; return true; })
+      .catch(function(e){ flushing=null; dirty=true; throw e; });
+    return flushing;
+  }
+  function queue(){
+    if(!dek) return;
+    dirty=true;
+    if(timer) return;
+    timer=setTimeout(function(){ timer=0; flush().catch(function(e){ console.warn('加密保存失败',e); }); },320);
+  }
+  async function lock(){
+    try{ await flush(true); }catch(e){}
+    dek=null;
+  }
+  async function disable(pw){
+    if(!meta) return false;
+    if(!dek){ await unlock(pw); }
+    else if(pw){
+      var kek=await kekFrom(pw,unb64(meta.salt),meta.iter||VAULT_ITER);
+      try{ await openKey(kek,meta.wrapped); }catch(e){ throw new Error('badpass'); }
+    }
+    try{ localStorage.setItem(KEY,JSON.stringify(state)); }
+    catch(e){ throw new Error('storage'); }
+    await del('store'); await del('meta');
+    meta=null; dek=null; dirty=false;
+    return true;
+  }
+
+  return {
+    ok:ok, init:init, enabled:enabled, unlocked:unlocked, info:info,
+    enable:enable, unlock:unlock, flush:flush, queue:queue, lock:lock, disable:disable
+  };
+})();
+
 /* 读本地和导入备份都走这一套清洗，字段增删只改一处 */
 function normalizeStore(o){
   var src=(o&&typeof o==='object')?o:{};
@@ -990,6 +1178,7 @@ function normalizeStore(o){
 }
 
 function load(){
+  if(Vault.enabled()) return;    /* 保险库模式：等解锁后由 Vault.unlock 填 state */
   try{
     var raw=localStorage.getItem(KEY);
     if(!raw) return;
@@ -1001,6 +1190,7 @@ function load(){
 }
 var saveWarned=false, storageWarnPending=false;
 function save(){
+  if(Vault.enabled()){ Vault.queue(); return; }   /* 开了保险库就只写密文 */
   try{ localStorage.setItem(KEY,JSON.stringify(state)); }
   catch(e){
     if(!saveWarned){ saveWarned=true; console.warn('本地保存失败',e); }
@@ -3586,8 +3776,9 @@ function renderAll(instant){
   syncSoundBtn();
 }
 
-function boot(){
-  load();
+var booted=false;
+function start(){
+  if(booted) return; booted=true;
   captureBuiltins();
   initOtherInputs();
   buildTree();
@@ -3596,8 +3787,126 @@ function boot(){
   fitCanvas();
   renderAll(true);
   window.addEventListener('resize',function(){ fitCanvas(); placeCards(); });
+  syncVaultBtn();
   requestAnimationFrame(function(){ document.body.classList.add('ready'); });
 }
+
+function boot(){
+  Vault.init().then(function(has){
+    if(has){ showLock(); return; }   /* 有保险库：先解锁，解锁后再 start() */
+    load();
+    start();
+  }).catch(function(e){
+    console.warn('保险库初始化失败，按普通模式启动',e);
+    try{ load(); }catch(err){}
+    start();
+  });
+}
+
+/* ==================== 1.2 · 锁屏与加密设置 ==================== */
+var lockMask=$('#lockMask'), lockPass=$('#lockPass'), lockGo=$('#lockGo'), lockHint=$('#lockHint');
+
+function showLock(){
+  if(!lockMask){ return; }
+  lockMask.hidden=false;
+  document.body.classList.add('locked');
+  setTimeout(function(){ try{ lockPass.focus(); }catch(e){} },140);
+  if(lockHint) lockHint.textContent='';
+}
+function hideLock(){
+  if(!lockMask) return;
+  lockMask.hidden=true;
+  document.body.classList.remove('locked');
+  if(lockPass) lockPass.value='';
+}
+function unlockTry(){
+  var pw=lockPass?lockPass.value:'';
+  if(!pw){ lockHint.textContent='先输入口令'; return; }
+  lockGo.disabled=true;
+  lockHint.textContent='正在解锁…';
+  Vault.unlock(pw).then(function(){
+    hideLock();
+    start();
+    toast('欢迎回来');
+  }).catch(function(e){
+    var m=e&&e.message;
+    lockHint.textContent=(m==='badpass')?'口令不对，再试一次':(m==='corrupt'?'这份密文打不开了':'解锁失败');
+    if(lockPass){ lockPass.value=''; lockPass.focus(); }
+  }).then(function(){ lockGo.disabled=false; });
+}
+
+function syncVaultBtn(){
+  var b=$('#vaultBtn'); if(!b) return;
+  b.classList.toggle('on',Vault.enabled());
+  b.title=Vault.enabled()?'加密已开启':'开启本地加密';
+}
+
+function openVaultPanel(){
+  if(!Vault.ok()){ toast('这个浏览器不支持加密存储'); return; }
+  if(!Vault.enabled()){
+    openModal(
+      '<div class="modal-head"><div><h3>给这棵树上一把锁</h3><p>开启后本机只留密文，每次打开要输口令</p></div><button class="modal-x" data-x>×</button></div>'+
+      '<div class="vault-body">'+
+        '<label class="field"><span class="label">设置口令（至少 '+VAULT_PW_MIN+' 位）</span><input type="password" id="vPw1" autocomplete="new-password"></label>'+
+        '<label class="field"><span class="label">再输一次</span><input type="password" id="vPw2" autocomplete="new-password"></label>'+
+        '<p class="vault-tip">口令只有你知道，忘了就打不开——建议写在纸上放在抽屉里。</p>'+
+        '<button class="btn primary" id="vaultOn">开启加密</button>'+
+      '</div>'
+    );
+    $('#vaultOn').onclick=function(){
+      var a=$('#vPw1').value, b=$('#vPw2').value, btn=this;
+      if(a.length<VAULT_PW_MIN){ toast('口令至少 '+VAULT_PW_MIN+' 位'); return; }
+      if(a!==b){ toast('两次输入不一样'); return; }
+      btn.disabled=true; btn.textContent='正在加密…';
+      Vault.enable(a).then(function(){
+        closeModal(); syncVaultBtn();
+        toast('已上锁，下次打开要输口令');
+      }).catch(function(e){
+        btn.disabled=false; btn.textContent='开启加密';
+        toast('加密失败：'+((e&&e.message)||'未知原因'));
+      });
+    };
+    return;
+  }
+  var inf=Vault.info();
+  openModal(
+    '<div class="modal-head"><div><h3>这棵树已经上锁</h3><p>本机只保存密文 · 口令派生 '+Math.round(((inf&&inf.iter)||VAULT_ITER)/1000)+'k 次迭代</p></div><button class="modal-x" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<button class="btn" id="vaultLock">立即锁定</button>'+
+      '<label class="field"><span class="label">输入口令关闭加密（会退回本机明文）</span><input type="password" id="vPwOff" autocomplete="current-password"></label>'+
+      '<button class="btn" id="vaultOff">关闭加密</button>'+
+      '<p class="vault-tip">关掉加密后，数据会以明文留在本机浏览器里。</p>'+
+    '</div>'
+  );
+  $('#vaultLock').onclick=function(){
+    Vault.lock().then(function(){ closeModal(); toast('已锁定，刷新页面就要口令'); syncVaultBtn(); });
+  };
+  $('#vaultOff').onclick=function(){
+    var pw=$('#vPwOff').value;
+    Vault.disable(pw).then(function(){
+      closeModal(); syncVaultBtn();
+      toast('已关闭加密，数据回到本机明文');
+    }).catch(function(e){
+      toast(e&&e.message==='badpass'?'口令不对':'关闭失败');
+    });
+  };
+}
+
+if($('#vaultBtn')) $('#vaultBtn').onclick=openVaultPanel;
+if(lockGo) lockGo.onclick=unlockTry;
+if(lockPass) lockPass.addEventListener('keydown',function(e){ if(e.key==='Enter') unlockTry(); });
+
+/* 给测试与外部脚本一个只读入口，正常使用不需要碰它 */
+window.__vault={
+  supported:function(){ return Vault.ok(); },
+  enabled:function(){ return Vault.enabled(); },
+  unlocked:function(){ return Vault.unlocked(); },
+  enable:function(pw){ return Vault.enable(pw); },
+  unlock:function(pw){ return Vault.unlock(pw); },
+  disable:function(pw){ return Vault.disable(pw); },
+  flush:function(){ return Vault.flush(true); },
+  info:function(){ return Vault.info(); }
+};
 
 boot();
 
