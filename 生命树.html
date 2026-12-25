@@ -1201,12 +1201,24 @@ var Vault=(function(){
     if(!dek) throw new Error('locked');
     return openKey(dek,rec,aad);
   }
+  /* 口令保护的备份包：不依赖当前会话密钥，拿到文件和口令就能在任何设备打开 */
+  async function sealWithPassword(text,pw){
+    var salt=rnd(16), iter=VAULT_ITER;
+    var kek=await kekFrom(pw,salt,iter);
+    var w=await sealKey(kek,text,'lifetree.backup.v1');
+    return {v:2,kind:'lifetree-backup',alg:'pbkdf2-sha256',iter:iter,salt:b64(salt),iv:w.iv,ct:w.ct};
+  }
+  async function openWithPassword(pack,pw){
+    var kek=await kekFrom(pw,unb64(pack.salt),pack.iter||VAULT_ITER);
+    return openKey(kek,{iv:pack.iv,ct:pack.ct},'lifetree.backup.v1');
+  }
 
   return {
     ok:ok, init:init, enabled:enabled, unlocked:unlocked, info:info,
     enable:enable, unlock:unlock, flush:flush, queue:queue, lock:lock, disable:disable,
     exportDek:exportDek, wrapWith:wrapWith, unwrapWith:unwrapWith, adopt:adopt,
-    sealText:sealText, openText:openText
+    sealText:sealText, openText:openText,
+    sealWithPassword:sealWithPassword, openWithPassword:openWithPassword
   };
 })();
 
@@ -3785,6 +3797,81 @@ function open2048(){
 /* ==================== 10 · 备份与恢复 ==================== */
 $('#dataBtn').addEventListener('click',openDataModal);
 
+function stamp(){
+  var d=new Date();
+  return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate());
+}
+function downloadText(text,name,type){
+  var blob=new Blob([text],{type:type||'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },800);
+}
+
+function exportPlain(){
+  downloadText(JSON.stringify(state,null,2),'生命树备份-'+stamp()+'.json');
+  toast('备份文件已经存下来了');
+}
+
+function applyImport(o,note){
+  state=normalizeStore(o);
+  save(); renderAll(true);
+  closeModal();
+  toast('恢复了 '+state.records.length+' 条记录、'+state.diaries.length+' 篇日记'+(note||''));
+}
+
+function openExportDialog(){
+  openModal(
+    '<div class="modal-head"><div><h3>导出备份</h3><p>加密包离开这台电脑也是一堆密文</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<label class="field"><span class="label">给备份设个口令（至少 6 位）</span><input type="password" id="exPw" autocomplete="new-password"></label>'+
+      '<button class="btn primary" id="exGo">导出加密包（.ltenc）</button>'+
+      '<button class="btn" id="exPlain">导出明文 JSON</button>'+
+      '<p class="vault-tip">明文备份谁拿到都能看，只在你自己电脑上临时用。</p>'+
+    '</div>'
+  );
+  $('#exGo').onclick=function(){
+    var pw=$('#exPw').value, btn=this;
+    if(pw.length<6){ toast('口令至少 6 位'); return; }
+    btn.disabled=true; btn.textContent='正在加密…';
+    Vault.sealWithPassword(JSON.stringify(state),pw).then(function(pack){
+      downloadText(JSON.stringify(pack),'生命树加密备份-'+stamp()+'.ltenc');
+      closeModal();
+      toast('加密备份已经存下来，记得口令');
+    }).catch(function(e){
+      btn.disabled=false; btn.textContent='导出加密包（.ltenc）';
+      toast('导出失败');
+    });
+  };
+  $('#exPlain').onclick=function(){ closeModal(); exportPlain(); };
+}
+
+function askImportPassword(pack){
+  openModal(
+    '<div class="modal-head"><div><h3>这份备份上着锁</h3><p>输入导出时设的口令</p></div><button class="modal-close" data-x>×</button></div>'+
+    '<div class="vault-body">'+
+      '<label class="field"><span class="label">备份口令</span><input type="password" id="imPw" autocomplete="current-password"></label>'+
+      '<button class="btn primary" id="imGo">解开并恢复</button>'+
+      '<p class="vault-tip" id="imMsg"></p>'+
+    '</div>'
+  );
+  $('#imGo').onclick=function(){
+    var pw=$('#imPw').value, btn=this;
+    btn.disabled=true; btn.textContent='正在解密…';
+    Vault.openWithPassword(pack,pw).then(function(txt){
+      var o=JSON.parse(txt);
+      if(!o||!Array.isArray(o.records)) throw new Error('bad');
+      applyImport(o,'');
+    }).catch(function(e){
+      btn.disabled=false; btn.textContent='解开并恢复';
+      var m=$('#imMsg');
+      if(m) m.textContent='口令不对，或者文件坏了';
+    });
+  };
+}
+
 function openDataModal(){
   openModal(
     '<div class="modal-head"><div><h3>备份与恢复</h3><p>数据只在这台电脑的浏览器里</p></div><button class="modal-close" data-x>×</button></div>'+
@@ -3794,31 +3881,23 @@ function openDataModal(){
       '<div class="data-row"><div><div class="dr-t">清空全部</div><div class="dr-s">树、记录、日记、装扮全部回到最初</div></div><button class="btn ghost tiny" id="btnReset">清空</button></div>'+
     '</div>'+
     '<p class="data-note">页面本身就是一个独立的 html 文件，复制它就等于备份了整个程序；上面的导出则备份你写下的内容。</p>'+
-    '<input type="file" id="importFile" accept="application/json,.json" hidden>'
+    '<input type="file" id="importFile" accept="application/json,.json,.ltenc" hidden>'
   );
   $('#btnExport').onclick=function(){
-    var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-    var a=document.createElement('a');
-    var d=new Date();
-    a.href=URL.createObjectURL(blob);
-    a.download='生命树备份-'+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+'.json';
-    document.body.appendChild(a); a.click();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },800);
-    toast('备份文件已经存下来了');
+    if(!Vault.ok()){ exportPlain(); return; }
+    openExportDialog();
   };
   $('#btnImport').onclick=function(){ $('#importFile').click(); };
   $('#importFile').onchange=function(e){
     var f=e.target.files&&e.target.files[0]; if(!f) return;
     var fr=new FileReader();
     fr.onload=function(){
-      try{
-        var o=JSON.parse(String(fr.result));
-        if(!o||typeof o!=='object'||!Array.isArray(o.records)) throw new Error('格式不对');
-        state=normalizeStore(o);
-        save(); renderAll(true);
-        closeModal();
-        toast('恢复了 '+state.records.length+' 条记录、'+state.diaries.length+' 篇日记');
-      }catch(err){ toast('这个文件读不出来，换一个备份试试'); }
+      var o=null;
+      try{ o=JSON.parse(String(fr.result)); }catch(err){ o=null; }
+      if(!o||typeof o!=='object'){ toast('这个文件读不出来，换一个备份试试'); return; }
+      if(o.kind==='lifetree-backup'){ askImportPassword(o); return; }
+      if(!Array.isArray(o.records)){ toast('这个文件读不出来，换一个备份试试'); return; }
+      applyImport(o, Vault.enabled()?'（这是一份未加密的明文备份）':'');
     };
     fr.readAsText(f);
   };
