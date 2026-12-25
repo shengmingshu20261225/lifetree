@@ -1,6 +1,7 @@
 # Netlify 部署：函数托管 /api/*，静态页托管 public/
 [build]
   base = "server"
+  command = "node scripts/sync-front.mjs"
   publish = "public"
   functions = "functions"
 
