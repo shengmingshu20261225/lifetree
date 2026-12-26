@@ -117,12 +117,16 @@ body.ready .canvas{opacity:1;transform:none}
 /* ================= 树上的卡片 ================= */
 .rcard{position:absolute;width:max-content;transform-origin:50% 0;transform:translate(-50%,0) rotate(var(--r,0deg)) scale(var(--cs,1));transition:opacity .8s;animation:cardIn .9s cubic-bezier(.2,.9,.3,1) backwards}
 @keyframes cardIn{from{opacity:0;transform:translate(-50%,-14px) rotate(0deg) scale(var(--cs,1))}}
-.rcard::before{content:"";position:absolute;left:50%;top:-1px;width:1px;height:18px;background:linear-gradient(180deg,rgba(150,185,163,.15),rgba(150,185,163,.85))}
-.rcard-btn{position:relative;margin-top:17px;display:flex;flex-direction:column;gap:1px;align-items:flex-start;padding:7px 11px 8px;border-radius:11px;background:rgba(255,255,255,.97);border:1px solid rgba(160,192,172,.38);box-shadow:0 6px 16px rgba(78,110,92,.13);cursor:pointer;min-width:92px;text-align:left;transition:transform .35s cubic-bezier(.2,.9,.3,1),box-shadow .35s}
-.rcard-btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(78,110,92,.18)}
-.rcard-mood{font-size:12px;font-weight:500;color:#41594A}
-.rcard-date{font-size:10px;color:var(--ink3);letter-spacing:.06em}
-.rcard-more{position:absolute;right:7px;top:8px;font-size:10px;color:#B6C7BC}
+/* 身心记录改为长在枝头的小红果 */
+.rcard::before{display:none}
+.rcard-btn{position:relative;margin-top:0;width:clamp(38px,4.4vw,46px);height:clamp(44px,5.1vw,53px);min-width:clamp(38px,4.4vw,46px);padding:13px 2px 5px;border:1px solid rgba(158,49,48,.24);border-radius:48% 48% 46% 46% / 43% 43% 57% 57%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:radial-gradient(ellipse at 34% 23%,rgba(255,255,255,.48),transparent 28%),linear-gradient(145deg,#FF7770 0%,#F04443 48%,#D92735 100%);box-shadow:inset -3px -4px 7px rgba(150,25,35,.16),inset 2px 2px 6px rgba(255,255,255,.24),0 4px 9px rgba(133,54,47,.2);cursor:pointer;text-align:center;backdrop-filter:none;transition:transform .35s cubic-bezier(.2,.9,.3,1),box-shadow .35s}
+.rcard-btn::before{content:"";position:absolute;left:50%;top:-6px;width:12px;height:7px;border-radius:100% 0 100% 0;background:linear-gradient(135deg,#9BC58A,#5F9C69);transform:translateX(-15%) rotate(-22deg);box-shadow:0 1px 2px rgba(55,105,62,.15)}
+.rcard-btn::after{content:"";position:absolute;left:50%;top:-4px;width:2px;height:7px;border-radius:2px;background:#8A6945;transform:translateX(-50%) rotate(8deg)}
+.rcard-btn:hover{transform:translateY(-2px) scale(1.04);box-shadow:inset -3px -4px 7px rgba(150,25,35,.16),inset 2px 2px 6px rgba(255,255,255,.24),0 7px 13px rgba(133,54,47,.25)}
+.rcard-mood{display:none}
+.rcard-year{position:relative;z-index:1;font-size:8px;line-height:1.05;font-weight:600;color:rgba(255,249,240,.9);letter-spacing:.02em;text-shadow:0 1px 2px rgba(125,24,30,.35);white-space:nowrap}
+.rcard-date{position:relative;z-index:1;font-size:10px;line-height:1.1;font-weight:800;color:#FFF9F0;letter-spacing:.01em;text-shadow:0 1px 2px rgba(125,24,30,.35);white-space:nowrap}
+.rcard-more{display:none}
 .rcard-detail{position:absolute;left:50%;top:100%;transform:translateX(-50%) rotate(calc(-1 * var(--r,0deg)));transform-origin:50% 0;max-height:0;overflow:hidden;opacity:0;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .35s;width:186px}
 .rcard.open .rcard-detail{max-height:260px;opacity:1}
 .rcard.up .rcard-detail{top:auto;bottom:100%;transform-origin:50% 100%}
@@ -968,6 +972,8 @@ function $$(s,r){return [].slice.call((r||document).querySelectorAll(s));}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function pad2(n){return n<10?'0'+n:''+n;}
 function fmtDate(ts){var d=new Date(ts);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function fmtFruitDate(ts){var d=new Date(ts);return pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function fmtFruitYear(ts){return String(new Date(ts).getFullYear());}
 function fmtTime(ts){var d=new Date(ts);return pad2(d.getHours())+':'+pad2(d.getMinutes());}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
@@ -1971,9 +1977,9 @@ function renderCards(){
     if(r.cx!=null&&r.cy!=null){ el.dataset.cx=r.cx; el.dataset.cy=r.cy; }
     el.innerHTML='<span class="rcard-hint">可以拖到别处</span>'+
       '<span class="rcard-rot" title="拖着我转一圈">↻</span>'+
-      '<button class="rcard-btn" type="button">'+
-        '<span class="rcard-mood">'+esc(r.mood||'记录了')+'</span>'+
-        '<span class="rcard-date">'+fmtDate(r.ts)+'</span>'+
+      '<button class="rcard-btn" type="button" aria-label="查看 '+fmtDate(r.ts)+' 的身心记录">'+
+        '<span class="rcard-year">'+fmtFruitYear(r.ts)+'</span>'+
+        '<span class="rcard-date">'+fmtFruitDate(r.ts)+'</span>'+
       '</button>'+
       '<div class="rcard-detail"><div class="rcard-inner">'+detailHTML(r)+'</div></div>';
     cardLayer.appendChild(el);
